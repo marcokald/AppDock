@@ -1,0 +1,38 @@
+# The AppDock agent, in a folder of its own (for example ~/appdock).
+# Home Assistant runs separately and needs no changes: no extra mounts, no Docker socket.
+# Start with: docker compose up -d
+
+services:
+  homeassistant-appdock-agent:
+    # Published image; upgrade with: docker compose pull && docker compose up -d
+    # To build it yourself instead, see docs/building-the-agent.md.
+    image: ghcr.io/marcokald/homeassistant-appdock-agent:latest
+    container_name: homeassistant-appdock-agent
+    restart: unless-stopped
+    volumes:
+      # Only this container holds the Docker socket.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Home Assistant's /config folder (replace the path with yours). The agent puts
+      # its socket and pairing code in .appdock/ inside it, which is how HA finds the
+      # agent. It's only mounted into apps you approve for it.
+      - /path/to/homeassistant/config:/homeassistant
+      # Must be bind mounts: the agent passes these host paths on to the apps.
+      - ./apps-data:/data
+      - ./share:/share
+      # Optional: share your computer's sound (PipeWire or PulseAudio) with apps that
+      # play audio, like VLC. 1000 is your user ID (check with: id -u).
+      # - /run/user/1000/pulse/native:/run/audio/pulse.sock
+      # Optional folders apps may map:
+      # - ./media:/media
+      # - ./ssl:/ssl
+      # - ./backup:/backup
+    # Optional settings:
+    # environment:
+    #   # Apps use Home Assistant's time zone; set TZ to use another one.
+    #   - TZ=Europe/Amsterdam
+    #   # Only allow these app repositories (comma-separated URL prefixes).
+    #   - ALLOWED_REPOSITORIES=https://github.com/home-assistant/addons,https://github.com/hassio-addons/
+    #   # Use a Docker network of your own for the apps (the agent joins it). By default
+    #   # the agent creates "appdock": 172.30.32.0/23, apps in 172.30.33.x, the agent at
+    #   # 172.30.32.2 as "supervisor", the same layout as on Home Assistant OS.
+    #   - APP_NETWORK=appdock

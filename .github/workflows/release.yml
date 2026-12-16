@@ -1,0 +1,72 @@
+# Publishes a release when you push a version tag (git tag v0.1.0 && git push --tags):
+# the agent image for amd64 and aarch64 at ghcr.io/marcokald/homeassistant-appdock-agent
+# (tagged 0.1.0, 0.1 and latest), and a GitHub release with notes from CHANGELOG.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write   # create the GitHub release
+  packages: write   # push the image to ghcr.io
+
+env:
+  IMAGE: ghcr.io/marcokald/homeassistant-appdock-agent
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the versions in the code
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          integration=$(jq -r .version custom_components/appdock/manifest.json)
+          agent=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' agent/appdock_agent/__init__.py)
+          echo "tag $tag, integration $integration, agent $agent"
+          [ "$tag" = "$integration" ] && [ "$tag" = "$agent" ] || {
+            echo "::error::Tag v$tag doesn't match manifest.json ($integration) and the agent ($agent)"
+            exit 1
+          }
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: agent
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="## $version" '$0==v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          printf '\n**Agent image:** `%s:%s`\n' "$IMAGE" "$version" >> notes.md
+          cat notes.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: AppDock ${{ github.ref_name }}
+          body_path: notes.md

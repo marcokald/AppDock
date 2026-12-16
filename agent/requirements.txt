@@ -1,0 +1,3 @@
+aiohttp>=3.10
+aiodocker>=0.24
+PyYAML>=6.0

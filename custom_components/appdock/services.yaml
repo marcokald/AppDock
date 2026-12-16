@@ -1,0 +1,88 @@
+list_store:
+  fields:
+    search:
+      selector:
+        text:
+
+app_details:
+  fields:
+    slug:
+      required: true
+      example: core_mosquitto
+      selector:
+        text:
+
+install:
+  fields:
+    slug:
+      required: true
+      example: core_mosquitto
+      selector:
+        text:
+    approve:
+      example: '["uart", "map:homeassistant_config:rw"]'
+      selector:
+        object:
+    options:
+      selector:
+        object:
+    ports:
+      example: '{"1883/tcp": 1883}'
+      selector:
+        object:
+    devices:
+      example: '["/dev/ttyUSB0"]'
+      selector:
+        object:
+
+uninstall:
+  fields:
+    slug:
+      required: true
+      selector:
+        text:
+    remove_data:
+      default: false
+      selector:
+        boolean:
+
+set_options:
+  fields:
+    slug:
+      required: true
+      selector:
+        text:
+    options:
+      required: true
+      selector:
+        object:
+
+logs:
+  fields:
+    slug:
+      required: true
+      selector:
+        text:
+    lines:
+      default: 200
+      selector:
+        number:
+          min: 10
+          max: 5000
+
+add_repository:
+  fields:
+    url:
+      required: true
+      example: https://github.com/hassio-addons/repository
+      selector:
+        text:
+
+remove_repository:
+  fields:
+    url:
+      required: true
+      selector:
+        text:
+
+reload_store:

@@ -1,0 +1,41 @@
+%%{init: {"flowchart": {"curve": "basis", "padding": 18}} }%%
+flowchart LR
+    you(["👤<br/><b>You</b>"])
+
+    subgraph box["🖥️&nbsp;&nbsp;Your computer · Docker"]
+        direction LR
+        subgraph haside["<img src='https://brands.home-assistant.io/homeassistant/icon.png' width='22' height='22' style='vertical-align:middle'/>&nbsp;&nbsp;Home Assistant Container"]
+            ha["<b>AppDock integration</b><br/><small>app store · updates · backups</small>"]
+        end
+        agent{{"<img src='https://raw.githubusercontent.com/marcokald/AppDock/main/custom_components/appdock/brand/icon.png' width='40' height='40' style='height:40px;object-fit:contain'/><br/><b>AppDock agent</b><br/><small>the only part with Docker access</small>"}}
+        subgraph appside["📦&nbsp;&nbsp;Your apps"]
+            direction TB
+            a1["<img src='https://raw.githubusercontent.com/home-assistant/addons/master/mosquitto/icon.png' width='28' height='28' style='height:28px;object-fit:contain'/><br/>Mosquitto"]
+            a2["<img src='https://raw.githubusercontent.com/zigbee2mqtt/hassio-zigbee2mqtt/master/zigbee2mqtt/icon.png' width='28' height='28' style='height:28px;object-fit:contain'/><br/>Zigbee2MQTT"]
+            a3["<img src='https://raw.githubusercontent.com/home-assistant/addons/master/piper/icon.png' width='28' height='28' style='height:28px;object-fit:contain'/><br/>Piper · …"]
+        end
+    end
+
+    you ==>|"&nbsp;install & manage&nbsp;"| ha
+    ha ==>|"&nbsp;install · start · update&nbsp;"| agent
+    agent ==>|"&nbsp;manages containers&nbsp;"| appside
+    ha <-.->|"&nbsp;web UIs · auto-discovery&nbsp;"| appside
+    a1 ~~~ a2 ~~~ a3
+
+    classDef person fill:#ffffff,stroke:#03a9f4,stroke-width:3px,color:#03a9f4
+    classDef haNode fill:#03a9f4,stroke:#0288d1,stroke-width:2px,color:#ffffff
+    classDef agentNode fill:#ff9800,stroke:#ef6c00,stroke-width:2px,color:#ffffff
+    classDef appNode fill:#ffffff,stroke:#4caf50,stroke-width:2px,color:#1b5e20
+    class you person
+    class ha haNode
+    class agent agentNode
+    class a1,a2,a3 appNode
+
+    style box fill:#f5f7fa,stroke:#90a4ae,stroke-width:2px,stroke-dasharray:6 4,color:#455a64
+    style haside fill:#e1f5fe,stroke:#03a9f4,stroke-width:2px,color:#01579b
+    style appside fill:#e8f5e9,stroke:#4caf50,stroke-width:2px,color:#1b5e20
+
+    linkStyle 0 stroke:#03a9f4,stroke-width:3px
+    linkStyle 1 stroke:#ff9800,stroke-width:3px
+    linkStyle 2 stroke:#4caf50,stroke-width:3px
+    linkStyle 3 stroke:#9c27b0,stroke-width:2px

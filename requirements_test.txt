@@ -1,0 +1,3 @@
+pytest-homeassistant-custom-component
+aiodocker>=0.24
+PyYAML>=6.0

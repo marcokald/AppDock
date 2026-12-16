@@ -1,0 +1,190 @@
+{
+  "config": {
+    "step": {
+      "confirm": {
+        "title": "AppDock agent found",
+        "description": "Found the AppDock agent (version {version}). Click **Submit** to connect.\n\nIf you're asked for a pairing code, run `docker logs homeassistant-appdock-agent` and copy the code from the log.",
+        "data": {
+          "pairing_code": "Pairing code"
+        }
+      },
+      "manual": {
+        "title": "Connect to the AppDock agent",
+        "description": "The agent wasn't found automatically. Check that the `homeassistant-appdock-agent` container is running and has your Home Assistant config folder mounted at `/homeassistant`; it then appears at `{socket}`.\n\nThe pairing code is in the agent's log: `docker logs homeassistant-appdock-agent`.",
+        "data": {
+          "socket_path": "Agent socket",
+          "pairing_code": "Pairing code",
+          "ha_url": "Home Assistant URL (optional)"
+        },
+        "data_description": {
+          "ha_url": "Only needed if the agent can't reach Home Assistant by itself, for example http://192.168.1.10:8123"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Can't reach the agent. Check that the homeassistant-appdock-agent container is running.",
+      "invalid_code": "The pairing code is wrong. After 5 wrong tries the agent logs a new one.",
+      "ha_unreachable": "The agent can't reach Home Assistant. {error}. Enter the Home Assistant URL as seen from your network, for example http://192.168.1.10:8123.",
+      "unknown": "Unexpected error: {error}"
+    },
+    "abort": {
+      "already_configured": "AppDock is already set up."
+    }
+  },
+  "entity": {
+    "switch": {
+      "running": {
+        "name": "Running"
+      }
+    },
+    "update": {
+      "app_update": {
+        "name": "Update"
+      }
+    }
+  },
+  "services": {
+    "list_store": {
+      "name": "List store",
+      "description": "Lists the apps available from the configured repositories.",
+      "fields": {
+        "search": {
+          "name": "Search",
+          "description": "Only apps whose name or description contains this text."
+        }
+      }
+    },
+    "app_details": {
+      "name": "App details",
+      "description": "Shows an app's options, schema, ports, required permissions and readme.",
+      "fields": {
+        "slug": {
+          "name": "App",
+          "description": "The app's slug from the store."
+        }
+      }
+    },
+    "install": {
+      "name": "Install app",
+      "description": "Installs and starts an app. Every permission the app requests must be listed in 'approve'.",
+      "fields": {
+        "slug": {
+          "name": "App",
+          "description": "The app's slug from the store."
+        },
+        "approve": {
+          "name": "Approve permissions",
+          "description": "Permissions you grant, exactly as list_store shows them."
+        },
+        "options": {
+          "name": "Options",
+          "description": "App options; defaults are used for anything left out."
+        },
+        "ports": {
+          "name": "Ports",
+          "description": "Override host ports, e.g. {\"1883/tcp\": 1883}. Use null to not publish a port."
+        },
+        "devices": {
+          "name": "Devices",
+          "description": "Host devices to pass in. Each must also be approved as device:/dev/..."
+        }
+      }
+    },
+    "uninstall": {
+      "name": "Uninstall app",
+      "description": "Removes an app's container.",
+      "fields": {
+        "slug": {
+          "name": "App",
+          "description": "The installed app's slug."
+        },
+        "remove_data": {
+          "name": "Remove data",
+          "description": "Also delete the app's data and config folders."
+        }
+      }
+    },
+    "set_options": {
+      "name": "Set app options",
+      "description": "Validates and saves an app's options, then restarts it if it is running.",
+      "fields": {
+        "slug": {
+          "name": "App",
+          "description": "The installed app's slug."
+        },
+        "options": {
+          "name": "Options",
+          "description": "The complete set of options."
+        }
+      }
+    },
+    "logs": {
+      "name": "App logs",
+      "description": "Returns the last lines of an app's log.",
+      "fields": {
+        "slug": {
+          "name": "App",
+          "description": "The installed app's slug."
+        },
+        "lines": {
+          "name": "Lines",
+          "description": "Number of lines."
+        }
+      }
+    },
+    "add_repository": {
+      "name": "Add repository",
+      "description": "Adds an app repository (a git URL).",
+      "fields": {
+        "url": {
+          "name": "URL",
+          "description": "HTTPS URL of the repository."
+        }
+      }
+    },
+    "remove_repository": {
+      "name": "Remove repository",
+      "description": "Removes an app repository. Installed apps keep running.",
+      "fields": {
+        "url": {
+          "name": "URL",
+          "description": "URL of the repository."
+        }
+      }
+    },
+    "reload_store": {
+      "name": "Reload store",
+      "description": "Fetches the latest version of every repository."
+    }
+  },
+  "config_subentries": {
+    "app": {
+      "initiate_flow": {
+        "user": "Add app"
+      },
+      "entry_type": "App",
+      "step": {
+        "user": {
+          "title": "Add an app",
+          "description": "Apps are installed from the **AppDock** page, with the full app store: search, screenshots, documentation and settings.\n\nThe AppDock page opens in a new tab. This window closes by itself once the app is installed."
+        },
+        "reconfigure": {
+          "title": "Settings for {app}",
+          "description": "The settings of **{app}** open on the AppDock page, in a new tab. This window closes by itself once you've saved them."
+        }
+      },
+      "abort": {
+        "not_loaded": "AppDock isn't connected to the agent right now.",
+        "not_installed": "This app is not installed anymore.",
+        "app_installed": "{app} is installed. You'll find it in the list of apps below.",
+        "reconfigure_successful": "Settings for {app} saved."
+      }
+    }
+  },
+  "issues": {
+    "agent_outdated": {
+      "title": "The AppDock agent needs an update",
+      "description": "The agent container runs version {version}, but this version of the integration needs {required} or newer. Some features won't work until you update it.\n\nRun `docker compose pull homeassistant-appdock-agent && docker compose up -d` (or `docker compose up -d --build` if you build the agent yourself), then restart Home Assistant."
+    }
+  }
+}
