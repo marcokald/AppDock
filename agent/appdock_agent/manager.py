@@ -72,6 +72,8 @@ class Manager:
         # {"action", "phase", "cancellable", "downloaded", "total"}
         self.progress: dict[str, dict[str, Any]] = {}
         self._install_tasks: dict[str, asyncio.Task] = {}
+        self._auto_updating: set[str] = set()
+        self._background: set[asyncio.Task] = set()  # keeps running tasks referenced
         self._cancelled: set[str] = set()
 
     def _lock(self, slug: str) -> asyncio.Lock:
@@ -518,6 +520,8 @@ class Manager:
     def set_auto_update(self, slug: str, enabled: bool) -> None:
         self.record(slug)["auto_update"] = bool(enabled)
         self.state.save()
+        if enabled:
+            self.auto_update_soon(slug)  # don't wait for the next update check
 
     def set_app_options(self, slug: str, **values: Any) -> dict[str, Any]:
         """Start on boot / Watchdog / Auto update / Show in sidebar."""
@@ -530,6 +534,8 @@ class Manager:
             if key in values:
                 rec[key] = bool(values[key])
         self.state.save()
+        if values.get("auto_update"):
+            self.auto_update_soon(slug)  # don't wait for the next update check
         return {k: rec.get(k) for k in ("boot", "watchdog", "auto_update", "ingress_panel")}
 
     async def user_start(self, slug: str) -> None:
@@ -614,18 +620,35 @@ class Manager:
 
     async def auto_update(self) -> list[str]:
         """Update apps that have auto-update on and a newer version in the store."""
-        updated = []
-        for slug, rec in list(self.state.apps.items()):
-            latest = self.store.apps.get(slug)
-            if not rec.get("auto_update") or not latest or latest.version == rec["version"]:
-                continue
-            try:
-                await self.update(slug)
-                updated.append(slug)
-                _LOGGER.info("Auto-updated %s to %s", slug, latest.version)
-            except Exception as err:  # noqa: BLE001 - e.g. new permissions need approval
-                _LOGGER.warning("Auto-update of %s skipped: %s", slug, err)
-        return updated
+        return [slug for slug in list(self.state.apps) if await self._auto_update_one(slug)]
+
+    def auto_update_soon(self, slug: str | None = None) -> None:
+        """Run the automatic update of one app (or all) in the background, now."""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:  # not called from the agent's loop (some tests)
+            return
+        task = asyncio.ensure_future(self._auto_update_one(slug) if slug else self.auto_update())
+        self._background.add(task)
+        task.add_done_callback(self._background.discard)
+
+    async def _auto_update_one(self, slug: str) -> bool:
+        if slug in self._auto_updating or slug in self.progress:
+            return False  # already being updated (or installed)
+        rec = self.state.apps.get(slug)
+        latest = self.store.apps.get(slug)
+        if not rec or not rec.get("auto_update") or not latest or latest.version == rec["version"]:
+            return False
+        self._auto_updating.add(slug)
+        try:
+            await self.update(slug)
+        except Exception as err:  # noqa: BLE001 - e.g. new permissions need approval
+            _LOGGER.warning("Auto-update of %s skipped: %s", slug, err)
+            return False
+        finally:
+            self._auto_updating.discard(slug)
+        _LOGGER.info("Auto-updated %s to %s", slug, latest.version)
+        return True
 
     async def ensure_containers(self) -> None:
         """At startup: recreate containers that disappeared (e.g. after the app network

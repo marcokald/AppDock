@@ -1,7 +1,7 @@
 // Dialog for one installed app: Info, Documentation, Configuration and Log tabs.
 // Methods are mixed into AppDockManager (manager.js): `this` is the <appdock-manager> element.
 
-import { el, STATE } from "./util.js";
+import { el, setBusy, STATE } from "./util.js";
 import { optionsForm, portsForm } from "./forms.js";
 
 export class AppDialog {
@@ -125,11 +125,14 @@ export class AppDialog {
     if (update) foot.append(this._progressSlot(app.slug));
     button("Uninstall", "danger left", () => this._uninstall(app));
     button("Take snapshot", "", () => this._backup(app));
-    if (update)
-      button("Update", "", async () => {
+    if (update && this._updating.has(app.slug)) setBusy(button("", "", () => {}), "Updating…");
+    else if (update) {
+      const b = button("Update", "", async () => {
+        setBusy(b, "Updating…");
         await this._update(app);
         this._app(app.slug, "info");
       });
+    }
     if (running) {
       button("Stop", "", async () => {
         await this._action(app.slug, "stop");
