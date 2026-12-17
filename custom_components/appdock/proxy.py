@@ -39,7 +39,13 @@ async def proxy_http(
     request: web.Request, session: aiohttp.ClientSession, url: str,
     headers: dict[str, str],
 ) -> web.StreamResponse:
-    data = request.content if request.body_exists else None
+    data = None
+    if request.body_exists:
+        data = request.content
+        if request.content_length is not None:
+            # Keep the length, so the body isn't sent chunked: some apps' web servers
+            # (File editor's, for one) can't read chunked request bodies.
+            headers = {**headers, "Content-Length": str(request.content_length)}
     async with session.request(
         request.method, url, params=request.query, headers=headers, data=data,
         allow_redirects=False,
