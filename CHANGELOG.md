@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.1
+
+* Install a specific version of an app: the app's dialog in the App store lists the
+  versions that have an image for your computer.
+* *Auto update* installs an available update right away when you switch it on, and
+  **Check for updates** runs the automatic updates too; before, they waited for the
+  next check, up to 6 hours later.
+* Apps that are updating show *Updating…* with a spinner on their **Update** button,
+  also for automatic updates.
+* Fixed: saving files in apps such as File editor failed, because the app's web
+  interface got the file without its length.
+* Needs the 0.1.1 agent: update it with `docker compose pull && docker compose up -d`
+  in the agent's folder.
+
 ## 0.1.0
 
 First public version of HomeAssistant AppDock: Home Assistant apps (formerly add-ons)

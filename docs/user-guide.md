@@ -44,7 +44,8 @@ Configuration tab) in a new tab; the dialog closes by itself once you're done.
 AppDock checks for app updates every 6 hours (set `UPDATE_CHECK_HOURS` on the agent).
 Updates appear on the AppDock page and under **Settings → Updates**. With *Auto update*
 on, an app updates by itself, unless the new version asks for more access than you
-approved.
+approved. Switching *Auto update* on, or **Check for updates**, installs an available
+update right away; the app's **Update** button shows *Updating…* while it runs.
 
 ## Your own apps
 
