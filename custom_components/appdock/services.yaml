@@ -34,6 +34,10 @@ install:
       example: '["/dev/ttyUSB0"]'
       selector:
         object:
+    version:
+      example: "6.4.3"
+      selector:
+        text:
 
 uninstall:
   fields:

@@ -124,6 +124,7 @@ async def run() -> None:
     manager.sizes = SizeCache(settings.data_dir / "cache" / "sizes.json")
     registry_session = aiohttp.ClientSession(trust_env=True)
     registry = RegistryClient(registry_session)
+    manager.registry = registry
 
     async def watchdog() -> None:
         await manager.boot()  # start apps set to "Start on boot"
