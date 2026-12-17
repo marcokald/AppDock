@@ -115,6 +115,11 @@ class AgentClient:
     async def store_app(self, slug: str) -> dict:
         return await self._request("GET", f"/v1/store/{slug}")
 
+    async def versions(self, slug: str) -> list[str]:
+        """Versions that can be installed, newest first (the first is the repository's)."""
+        return (await self._request("GET", f"/v1/store/{slug}/versions",
+                                    timeout=LONG_TIMEOUT))["versions"]
+
     async def validate_options(self, slug: str, options: dict) -> dict:
         return await self._request("POST", f"/v1/store/{slug}/validate", json={"options": options})
 

@@ -87,6 +87,10 @@
         "devices": {
           "name": "Devices",
           "description": "Host devices to pass in. Each must also be approved as device:/dev/..."
+        },
+        "version": {
+          "name": "Version",
+          "description": "Install this version instead of the newest. It must have an image for your computer (see the AppDock page)."
         }
       }
     },

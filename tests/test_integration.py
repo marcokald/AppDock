@@ -377,6 +377,38 @@ async def test_store_page_commands(hass: HomeAssistant, agent, hass_ws_client, h
     assert (await anon.get("/api/appdock/icon/nope")).status == 404
 
 
+async def test_install_a_specific_version(hass: HomeAssistant, agent, hass_ws_client) -> None:
+    import pytest_socket
+
+    manager, _, _ = agent
+    pytest_socket.socket_allow_hosts(["127.0.0.1"], allow_unix_socket=True)
+
+    class Registry:  # the registry has 6.5.0 and 6.4.3, and 6.4.2 only for other arches
+        async def tags(self, image):
+            return ["latest", "6.5.0", "6.4.3", "6.4.2"]
+
+        async def download_size(self, image, tag, arch):
+            if tag == "6.4.2":
+                raise RuntimeError("no amd64 image")
+            return 1
+
+    manager.registry = Registry()
+    manager.store.apps[MOSQ].config["image"] = "ghcr.io/example/mosquitto"  # all arches
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "appdock/versions", "slug": MOSQ})
+    assert (await ws.receive_json())["result"] == {"versions": ["6.5.0", "6.4.3"]}
+
+    await ws.send_json({"id": 2, "type": "appdock/install", "slug": MOSQ, "approve": ["auth_api"],
+                        "version": "6.4.2"})
+    err = await ws.receive_json()
+    assert not err["success"] and "can't be installed" in err["error"]["message"]
+    await ws.send_json({"id": 3, "type": "appdock/install", "slug": MOSQ, "approve": ["auth_api"],
+                        "version": "6.4.3"})
+    assert (await ws.receive_json())["success"]
+    assert manager.state.apps[MOSQ]["version"] == "6.4.3"
+
+
 async def test_backups_through_home_assistant(hass: HomeAssistant, agent, hass_ws_client, hass_client) -> None:
     import pytest_socket
 

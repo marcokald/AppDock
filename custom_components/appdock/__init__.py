@@ -217,6 +217,7 @@ def _register_services(hass: HomeAssistant) -> None:
             options=service.data.get("options"),
             ports=service.data.get("ports"),
             devices=service.data.get("devices"),
+            version=service.data.get("version"),
         )
         await c.async_refresh()
         _sync_subentries(hass, c.config_entry)
@@ -260,6 +261,7 @@ def _register_services(hass: HomeAssistant) -> None:
         vol.Optional("options"): dict,
         vol.Optional("ports"): {cv.string: vol.Any(None, cv.port)},
         vol.Optional("devices"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("version"): cv.string,
     }), SupportsResponse.OPTIONAL)
     reg(DOMAIN, "uninstall", uninstall, vol.Schema({
         SLUG: cv.string, vol.Optional("remove_data", default=False): cv.boolean,

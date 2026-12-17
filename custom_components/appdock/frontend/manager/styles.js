@@ -43,6 +43,9 @@ export const STYLES = `
         ha-icon { --mdc-icon-size: 36px; color: var(--primary-color); }
         .name { font-size: 17px; font-weight: 500; }
         .version { color: var(--secondary-text-color); font-size: 13px; }
+        .version select { font: inherit; padding: 2px 6px; border-radius: 6px;
+          color: var(--primary-text-color); border: 1px solid var(--divider-color, #ccc);
+          background: var(--card-background-color, white); }
         .desc { color: var(--secondary-text-color); font-size: 14px; min-height: 2.4em; }
         .meta { display: flex; gap: 6px; align-items: center; font-size: 13px; flex-wrap: wrap; }
         .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }

@@ -10,8 +10,10 @@ Open **AppDock** in the sidebar. It has three tabs:
   **Check for updates** and **Update all** are at the top.
 - **App store**: search and filter apps, see download sizes and badges for apps that
   need approval or can't run here. **Install** uses the default settings; **Customize &
-  install…** lets you set options and ports first. **Repositories** adds or removes app
-  repositories.
+  install…** lets you set options and ports first. To install an older version, pick it
+  next to **Version** in the app's dialog: the list only has versions with an image for
+  your computer (up to the newest the repository offers). An older version shows up as
+  an update afterwards. **Repositories** adds or removes app repositories.
 - **Snapshots**: restore, download or delete app snapshots.
 
 Clicking an app opens its details with the tabs **Info** (start/stop, update and the
