@@ -141,8 +141,14 @@ export const STYLES = `
         .progress-slot .track.busy .bar { position: absolute; width: 30%;
                                           animation: appdock-busy 1.4s ease-in-out infinite; }
         @keyframes appdock-busy { from { left: -30%; } to { left: 100%; } }
+        .spinner { display: inline-block; width: 0.9em; height: 0.9em; margin-right: 6px;
+                   vertical-align: -0.1em; border: 2px solid currentColor;
+                   border-right-color: transparent; border-radius: 50%;
+                   animation: appdock-spin 0.8s linear infinite; }
+        @keyframes appdock-spin { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) {
           .progress-slot .track.busy .bar { animation: none; left: 0; width: 100%; opacity: 0.4; }
+          .spinner { animation-duration: 2.4s; }
         }
 `;
 

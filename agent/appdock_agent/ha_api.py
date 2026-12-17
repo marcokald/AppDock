@@ -234,6 +234,7 @@ async def repository_remove(request: web.Request) -> web.Response:
 async def store_reload(request: web.Request) -> web.Response:
     m = _m(request)
     await m.store.reload(m.state.repositories, fetch=True)
+    m.auto_update_soon()  # "Check for updates" also installs the automatic ones
     return web.json_response({"apps": len(m.store.apps)})
 
 

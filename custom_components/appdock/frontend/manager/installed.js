@@ -1,7 +1,7 @@
 // "Installed" tab: app cards and the actions on an installed app.
 // Methods are mixed into AppDockManager (manager.js): `this` is the <appdock-manager> element.
 
-import { el, esc, STATE } from "./util.js";
+import { BUSY_HTML, el, esc, setBusy, STATE } from "./util.js";
 
 export class InstalledTab {
   // ---- installed ---------------------------------------------------------------------
@@ -30,7 +30,13 @@ export class InstalledTab {
     const updates = apps.filter((a) => a.version_latest && a.version_latest !== a.version);
     box.innerHTML = `<div class="toolbar">
         <button class="check">Check for updates</button>
-        ${updates.length ? `<button class="primary update-all">Update all (${updates.length})</button>` : ""}
+        ${
+          this._updatingAll
+            ? `<button class="primary update-all" disabled>${BUSY_HTML("Updating…")}</button>`
+            : updates.length
+              ? `<button class="primary update-all">Update all (${updates.length})</button>`
+              : ""
+        }
       </div><div class="grid">${apps
         .map((a) => {
           const [label, color] = STATE[a.state] || [a.state, "var(--secondary-text-color)"];
@@ -54,7 +60,13 @@ export class InstalledTab {
         </div>
         <div class="progress-slot" data-slug="${esc(a.slug)}"></div>
         <div class="actions">
-          ${this._primary(a) ? `<button class="primary" data-do="${this._primary(a)[0]}" ${busy}>${this._primary(a)[1]}</button>` : ""}
+          ${
+            this._updating.has(a.slug)
+              ? `<button class="primary" disabled>${BUSY_HTML("Updating…")}</button>`
+              : this._primary(a)
+                ? `<button class="primary" data-do="${this._primary(a)[0]}" ${busy}>${this._primary(a)[1]}</button>`
+                : ""
+          }
           ${a.panel || a.webui ? `<button data-do="webui" ${running ? "" : 'disabled title="Start the app first"'}>Open</button>` : ""}
           <button data-do="info">Info</button>
           <button class="danger" data-do="uninstall" ${busy}>Uninstall</button>
@@ -66,8 +78,10 @@ export class InstalledTab {
         })
         .join("")}</div>`;
     this._paintAllProgress();
+    // Automatic updates run in the agent: show the ones that are running now.
+    for (const a of updates) if (a.auto_update) this._followAutoUpdate(a);
     box.querySelector(".check").addEventListener("click", (ev) => this._checkUpdates(ev.target));
-    box.querySelector(".update-all")?.addEventListener("click", (ev) => this._updateAll(ev.target));
+    box.querySelector(".update-all")?.addEventListener("click", () => this._updateAll());
     for (const card of box.querySelectorAll(".card")) {
       const app = apps.find((a) => a.slug === card.dataset.slug);
       card.addEventListener("click", (ev) => {
@@ -84,6 +98,8 @@ export class InstalledTab {
             slug: app.slug,
             auto_update: ev.target.checked,
           });
+          // Turning it on starts an available update right away.
+          if (ev.target.checked) this._followAutoUpdate(app, true);
         } catch (err) {
           ev.target.checked = !ev.target.checked;
           this._toast(err.message || String(err));
@@ -119,6 +135,7 @@ export class InstalledTab {
 
   async _update(app) {
     this._busy.add(app.slug);
+    this._updating.add(app.slug);
     this._renderInstalled();
     try {
       await this._withProgress([app.slug], () =>
@@ -129,15 +146,56 @@ export class InstalledTab {
       this._toast(`Update failed: ${err.message || err}`);
     }
     this._busy.delete(app.slug);
+    this._updating.delete(app.slug);
     await this._load();
   }
 
-  async _updateAll(button) {
-    button.disabled = true;
-    button.textContent = "Updating…";
+  /**
+   * Show an automatic update (run by the agent) as "Updating…" with its progress until
+   * it's done. justEnabled: auto update was just switched on, so the update may take a
+   * moment to start; otherwise, only an update that's already running is shown.
+   */
+  async _followAutoUpdate(app, justEnabled = false) {
+    if (this._updating.has(app.slug)) return;
+    if (!app.version_latest || app.version_latest === app.version) return;
+    const progress = () =>
+      this._hass.callWS({ type: "appdock/progress", slug: app.slug }).catch(() => null);
+    if (!justEnabled && !(await progress())) return; // no update running
+    if (this._updating.has(app.slug)) return; // started meanwhile
+    this._updating.add(app.slug);
+    this._busy.add(app.slug);
+    this._renderInstalled();
     try {
-      const apps = this._data?.apps || [];
-      const slugs = apps.filter((a) => a.version_latest && a.version_latest !== a.version);
+      await this._withProgress([app.slug], async () => {
+        // Wait until the agent's update is over (no progress after having had some),
+        // or, when it never shows up, a few seconds (nothing to update after all).
+        let seen = false;
+        for (let idle = 0; idle < 5; ) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          if (await progress()) {
+            seen = true;
+            idle = 0;
+          } else if (seen) break;
+          else idle += 1;
+        }
+      });
+    } finally {
+      this._updating.delete(app.slug);
+      this._busy.delete(app.slug);
+    }
+    await this._load();
+    const now = (this._data?.apps || []).find((a) => a.slug === app.slug);
+    if (now && now.version === app.version_latest)
+      this._toast(`${app.name} updated to v${now.version}.`, false);
+  }
+
+  async _updateAll() {
+    const apps = this._data?.apps || [];
+    const slugs = apps.filter((a) => a.version_latest && a.version_latest !== a.version);
+    this._updatingAll = true;
+    for (const a of slugs) this._updating.add(a.slug);
+    this._renderInstalled();
+    try {
       const { results } = await this._withProgress(
         slugs.map((a) => a.slug),
         () => this._hass.callWS({ type: "appdock/update_all" }),
@@ -147,20 +205,29 @@ export class InstalledTab {
       else this._toast("All apps updated.", false);
     } catch (err) {
       this._toast(err.message || String(err));
+    } finally {
+      this._updatingAll = false;
+      for (const a of slugs) this._updating.delete(a.slug);
     }
     await this._load();
   }
 
   async _checkUpdates(button) {
-    button.disabled = true;
-    button.textContent = "Checking…";
+    setBusy(button, "Checking…");
+    let checked = false;
     try {
       await this._hass.callWS({ type: "appdock/check_updates" });
+      checked = true;
     } catch (err) {
       this._toast(err.message || String(err));
     }
     this._store = null;
     await this._load();
+    // The check also starts the automatic updates: show them as they start.
+    if (checked)
+      for (const a of this._data?.apps || [])
+        if (a.auto_update && a.version_latest && a.version_latest !== a.version)
+          this._followAutoUpdate(a, true);
   }
 
   async _backup(app) {
