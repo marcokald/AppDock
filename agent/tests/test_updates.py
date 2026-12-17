@@ -62,3 +62,44 @@ async def test_auto_update(manager):
     assert await manager.auto_update() == [MOSQ]
     assert manager.state.apps[MOSQ]["version"] == "9.0.0"
     assert (await manager.info(MOSQ))["auto_update"] is True
+
+
+async def test_turning_auto_update_on_updates_right_away(manager):
+    """An update that's already known doesn't wait for the next check (every 6 hours)."""
+    import asyncio
+
+    await manager.install(MOSQ, approved=[])
+    newer = manager.store.apps[MOSQ]
+    newer.config = {**newer.config, "version": "9.0.0"}
+    manager.set_app_options(MOSQ, auto_update=True)  # the switch on the AppDock page
+    for _ in range(50):
+        if manager.state.apps[MOSQ]["version"] == "9.0.0" and not manager._background:
+            break
+        await asyncio.sleep(0.01)
+    assert manager.state.apps[MOSQ]["version"] == "9.0.0"
+    # Nothing left to do: a second run doesn't update again.
+    assert await manager.auto_update() == []
+
+
+async def test_check_for_updates_runs_automatic_updates(aiohttp_client, manager):
+    import asyncio
+
+    from tests.test_api import _paired
+
+    client, h, _ = await _paired(aiohttp_client, manager)
+    await manager.install(MOSQ, approved=["auth_api"])
+    manager.set_auto_update(MOSQ, True)  # nothing newer yet: nothing happens
+    await asyncio.sleep(0)
+    assert manager.state.apps[MOSQ]["version"] == "6.5.0"
+
+    async def reload(urls, fetch=True):  # the repository now has a newer version
+        app = manager.store.apps[MOSQ]
+        app.config = {**app.config, "version": "9.0.0"}
+
+    manager.store.reload = reload
+    assert (await client.post("/v1/store/reload", headers=h)).status == 200
+    for _ in range(50):
+        if manager.state.apps[MOSQ]["version"] == "9.0.0" and not manager._background:
+            break
+        await asyncio.sleep(0.01)
+    assert manager.state.apps[MOSQ]["version"] == "9.0.0"

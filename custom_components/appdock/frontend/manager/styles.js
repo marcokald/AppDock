@@ -43,6 +43,9 @@ export const STYLES = `
         ha-icon { --mdc-icon-size: 36px; color: var(--primary-color); }
         .name { font-size: 17px; font-weight: 500; }
         .version { color: var(--secondary-text-color); font-size: 13px; }
+        .version select { font: inherit; padding: 2px 6px; border-radius: 6px;
+          color: var(--primary-text-color); border: 1px solid var(--divider-color, #ccc);
+          background: var(--card-background-color, white); }
         .desc { color: var(--secondary-text-color); font-size: 14px; min-height: 2.4em; }
         .meta { display: flex; gap: 6px; align-items: center; font-size: 13px; flex-wrap: wrap; }
         .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
@@ -138,8 +141,14 @@ export const STYLES = `
         .progress-slot .track.busy .bar { position: absolute; width: 30%;
                                           animation: appdock-busy 1.4s ease-in-out infinite; }
         @keyframes appdock-busy { from { left: -30%; } to { left: 100%; } }
+        .spinner { display: inline-block; width: 0.9em; height: 0.9em; margin-right: 6px;
+                   vertical-align: -0.1em; border: 2px solid currentColor;
+                   border-right-color: transparent; border-radius: 50%;
+                   animation: appdock-spin 0.8s linear infinite; }
+        @keyframes appdock-spin { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) {
           .progress-slot .track.busy .bar { animation: none; left: 0; width: 100%; opacity: 0.4; }
+          .spinner { animation-duration: 2.4s; }
         }
 `;
 

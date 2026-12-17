@@ -15,6 +15,7 @@ export class AppDockManager extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._busy = new Set();
+    this._updating = new Set(); // slugs being updated (by you, or automatically)
     this._tab = "installed";
     this._filter = { q: "", source: "", unsupported: false };
     this._progress = {}; // slug -> install/update progress, see progress.js

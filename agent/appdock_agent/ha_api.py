@@ -234,6 +234,7 @@ async def repository_remove(request: web.Request) -> web.Response:
 async def store_reload(request: web.Request) -> web.Response:
     m = _m(request)
     await m.store.reload(m.state.repositories, fetch=True)
+    m.auto_update_soon()  # "Check for updates" also installs the automatic ones
     return web.json_response({"apps": len(m.store.apps)})
 
 
@@ -299,8 +300,15 @@ async def app_install(request: web.Request) -> web.Response:
         ports=body.get("ports"),
         devices=body.get("devices"),
         start=bool(body.get("start", True)),
+        version=body.get("version") or None,
     )
     return web.json_response(result)
+
+
+async def store_app_versions(request: web.Request) -> web.Response:
+    """Versions that can be installed here, newest first; the first is the repository's."""
+    return web.json_response(
+        {"versions": await _m(request).available_versions(request.match_info["slug"])})
 
 
 async def app_progress(request: web.Request) -> web.Response:
@@ -557,6 +565,7 @@ def create_app(manager: Manager, pairing_files: list[Path] | None = None) -> web
     r.add_get("/v1/store/{slug}", store_app)
     r.add_post("/v1/store/{slug}/validate", store_app_validate)
     r.add_get("/v1/store/{slug}/icon", store_icon)
+    r.add_get("/v1/store/{slug}/versions", store_app_versions)
     r.add_get("/v1/apps", apps_list)
     r.add_get("/v1/apps/{slug}", app_info)
     r.add_post("/v1/apps/{slug}/install", app_install)

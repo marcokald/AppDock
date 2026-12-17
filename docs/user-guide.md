@@ -10,8 +10,10 @@ Open **AppDock** in the sidebar. It has three tabs:
   **Check for updates** and **Update all** are at the top.
 - **App store**: search and filter apps, see download sizes and badges for apps that
   need approval or can't run here. **Install** uses the default settings; **Customize &
-  install…** lets you set options and ports first. **Repositories** adds or removes app
-  repositories.
+  install…** lets you set options and ports first. To install an older version, pick it
+  next to **Version** in the app's dialog: the list only has versions with an image for
+  your computer (up to the newest the repository offers). An older version shows up as
+  an update afterwards. **Repositories** adds or removes app repositories.
 - **Snapshots**: restore, download or delete app snapshots.
 
 Clicking an app opens its details with the tabs **Info** (start/stop, update and the
@@ -42,7 +44,8 @@ Configuration tab) in a new tab; the dialog closes by itself once you're done.
 AppDock checks for app updates every 6 hours (set `UPDATE_CHECK_HOURS` on the agent).
 Updates appear on the AppDock page and under **Settings → Updates**. With *Auto update*
 on, an app updates by itself, unless the new version asks for more access than you
-approved.
+approved. Switching *Auto update* on, or **Check for updates**, installs an available
+update right away; the app's **Update** button shows *Updating…* while it runs.
 
 ## Your own apps
 

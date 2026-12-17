@@ -5,6 +5,7 @@ Docker and git are replaced by fakes; everything between HA and the agent is rea
 
 from __future__ import annotations
 
+import asyncio
 import sys
 import uuid
 from pathlib import Path
@@ -377,6 +378,38 @@ async def test_store_page_commands(hass: HomeAssistant, agent, hass_ws_client, h
     assert (await anon.get("/api/appdock/icon/nope")).status == 404
 
 
+async def test_install_a_specific_version(hass: HomeAssistant, agent, hass_ws_client) -> None:
+    import pytest_socket
+
+    manager, _, _ = agent
+    pytest_socket.socket_allow_hosts(["127.0.0.1"], allow_unix_socket=True)
+
+    class Registry:  # the registry has 6.5.0 and 6.4.3, and 6.4.2 only for other arches
+        async def tags(self, image):
+            return ["latest", "6.5.0", "6.4.3", "6.4.2"]
+
+        async def download_size(self, image, tag, arch):
+            if tag == "6.4.2":
+                raise RuntimeError("no amd64 image")
+            return 1
+
+    manager.registry = Registry()
+    manager.store.apps[MOSQ].config["image"] = "ghcr.io/example/mosquitto"  # all arches
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "appdock/versions", "slug": MOSQ})
+    assert (await ws.receive_json())["result"] == {"versions": ["6.5.0", "6.4.3"]}
+
+    await ws.send_json({"id": 2, "type": "appdock/install", "slug": MOSQ, "approve": ["auth_api"],
+                        "version": "6.4.2"})
+    err = await ws.receive_json()
+    assert not err["success"] and "can't be installed" in err["error"]["message"]
+    await ws.send_json({"id": 3, "type": "appdock/install", "slug": MOSQ, "approve": ["auth_api"],
+                        "version": "6.4.3"})
+    assert (await ws.receive_json())["success"]
+    assert manager.state.apps[MOSQ]["version"] == "6.4.3"
+
+
 async def test_backups_through_home_assistant(hass: HomeAssistant, agent, hass_ws_client, hass_client) -> None:
     import pytest_socket
 
@@ -443,12 +476,19 @@ async def test_updates_through_home_assistant(hass: HomeAssistant, agent, hass_w
     assert app["version_latest"] == "8.0.0" and app["auto_update"] is False
     assert hass.states.get("update.mosquitto_broker_update").state == "on"
 
+    # Turning auto update on installs the known update right away, without waiting
+    # for the next update check.
     await ws.send_json({"id": 3, "type": "appdock/auto_update", "slug": MOSQ, "enabled": True})
     assert (await ws.receive_json())["success"]
     assert manager.state.apps[MOSQ]["auto_update"] is True
+    for _ in range(100):
+        if manager.state.apps[MOSQ]["version"] == "8.0.0" and not manager._background:
+            break
+        await asyncio.sleep(0.02)
+    assert manager.state.apps[MOSQ]["version"] == "8.0.0"
 
     await ws.send_json({"id": 4, "type": "appdock/update_all"})
-    assert (await ws.receive_json())["result"]["results"] == {MOSQ: "updated"}
+    assert (await ws.receive_json())["result"]["results"] == {}  # nothing left to update
     await hass.async_block_till_done()
     assert hass.states.get("update.mosquitto_broker_update").state == "off"
 

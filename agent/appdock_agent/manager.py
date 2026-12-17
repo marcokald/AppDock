@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 from pathlib import Path
 import logging
 import random
 import secrets
 import shutil
+import time
 from typing import Any
 
 from .container import MountContext, build_container_spec, container_name
@@ -18,12 +20,14 @@ from .progress import PullProgress
 from .settings import Settings
 from .state import State
 from .store import AppDefinition, Store
+from .versions import installable_versions
 
 # An app whose web interface doesn't answer within this time after starting is reported
 # as "not responding" instead of "starting".
 STARTING_GRACE_SECONDS = 180
 
 # Install phases that can still be cancelled: before the app's container is set up.
+VERSIONS_CACHE_SECONDS = 3600
 CANCELLABLE_PHASES = {"preparing", "downloading", "extracting", "building"}
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,10 +66,14 @@ class Manager:
         self._locks: dict[str, asyncio.Lock] = {}
         self._crashes: dict[str, list[float]] = {}
         self.sizes = None  # registry.SizeCache, set by __main__
+        self.registry = None  # registry.RegistryClient, set by __main__
+        self._versions: dict[tuple[str, str], tuple[float, list[str]]] = {}
         # Install or update in progress, per app:
         # {"action", "phase", "cancellable", "downloaded", "total"}
         self.progress: dict[str, dict[str, Any]] = {}
         self._install_tasks: dict[str, asyncio.Task] = {}
+        self._auto_updating: set[str] = set()
+        self._background: set[asyncio.Task] = set()  # keeps running tasks referenced
         self._cancelled: set[str] = set()
 
     def _lock(self, slug: str) -> asyncio.Lock:
@@ -183,6 +191,33 @@ class Manager:
         return {"repository": app.repository, "repo_id": app.repo_id, "config": app.config,
                 "path": str(app.path)}
 
+    async def available_versions(self, slug: str) -> list[str]:
+        """Versions of an app that can be installed here, newest (the repository's) first.
+
+        Apps built from a Dockerfile only offer the repository's version.
+        """
+        app = self.store.apps.get(slug)
+        if not app:
+            raise AppError(f"Unknown app '{slug}'")
+        image = app.image(self.settings.arch)
+        if app.needs_build or not image or self.registry is None:
+            return [app.version]
+        key = (slug, app.version)
+        cached = self._versions.get(key)
+        if cached and time.monotonic() - cached[0] < VERSIONS_CACHE_SECONDS:
+            return cached[1]
+        try:
+            versions = await installable_versions(
+                self.registry, image, app.version, self.settings.arch,
+                per_arch="{arch}" in str(app.config.get("image") or ""))
+        except Exception as err:  # noqa: BLE001 - registry unreachable: offer the current one
+            _LOGGER.debug("Couldn't list versions of %s: %s", slug, err)
+            return [app.version]
+        if app.version not in versions:
+            versions.insert(0, app.version)
+        self._versions[key] = (time.monotonic(), versions)
+        return versions
+
     # --- lifecycle ------------------------------------------------------------
     async def install(
         self,
@@ -192,6 +227,7 @@ class Manager:
         ports: dict[str, int | None] | None = None,
         devices: list[str] | None = None,
         start: bool = True,
+        version: str | None = None,
     ) -> dict[str, Any]:
         async with self._lock(slug):
             if slug in self.state.apps:
@@ -199,6 +235,13 @@ class Manager:
             app = self.store.apps.get(slug)
             if not app:
                 raise AppError(f"Unknown app '{slug}'")
+            if version and version != app.version:
+                if version not in await self.available_versions(slug):
+                    raise AppError(
+                        f"Version {version} of {app.config.get('name', slug)} can't be "
+                        "installed on this computer")
+                # An older image with the repository's current settings and permissions.
+                app = dataclasses.replace(app, config={**app.config, "version": version})
             reason = app.unsupported_reason(self.settings.arch)
             if reason:
                 raise AppError(f"{slug} can't be installed: {reason}")
@@ -477,6 +520,8 @@ class Manager:
     def set_auto_update(self, slug: str, enabled: bool) -> None:
         self.record(slug)["auto_update"] = bool(enabled)
         self.state.save()
+        if enabled:
+            self.auto_update_soon(slug)  # don't wait for the next update check
 
     def set_app_options(self, slug: str, **values: Any) -> dict[str, Any]:
         """Start on boot / Watchdog / Auto update / Show in sidebar."""
@@ -489,6 +534,8 @@ class Manager:
             if key in values:
                 rec[key] = bool(values[key])
         self.state.save()
+        if values.get("auto_update"):
+            self.auto_update_soon(slug)  # don't wait for the next update check
         return {k: rec.get(k) for k in ("boot", "watchdog", "auto_update", "ingress_panel")}
 
     async def user_start(self, slug: str) -> None:
@@ -573,18 +620,35 @@ class Manager:
 
     async def auto_update(self) -> list[str]:
         """Update apps that have auto-update on and a newer version in the store."""
-        updated = []
-        for slug, rec in list(self.state.apps.items()):
-            latest = self.store.apps.get(slug)
-            if not rec.get("auto_update") or not latest or latest.version == rec["version"]:
-                continue
-            try:
-                await self.update(slug)
-                updated.append(slug)
-                _LOGGER.info("Auto-updated %s to %s", slug, latest.version)
-            except Exception as err:  # noqa: BLE001 - e.g. new permissions need approval
-                _LOGGER.warning("Auto-update of %s skipped: %s", slug, err)
-        return updated
+        return [slug for slug in list(self.state.apps) if await self._auto_update_one(slug)]
+
+    def auto_update_soon(self, slug: str | None = None) -> None:
+        """Run the automatic update of one app (or all) in the background, now."""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:  # not called from the agent's loop (some tests)
+            return
+        task = asyncio.ensure_future(self._auto_update_one(slug) if slug else self.auto_update())
+        self._background.add(task)
+        task.add_done_callback(self._background.discard)
+
+    async def _auto_update_one(self, slug: str) -> bool:
+        if slug in self._auto_updating or slug in self.progress:
+            return False  # already being updated (or installed)
+        rec = self.state.apps.get(slug)
+        latest = self.store.apps.get(slug)
+        if not rec or not rec.get("auto_update") or not latest or latest.version == rec["version"]:
+            return False
+        self._auto_updating.add(slug)
+        try:
+            await self.update(slug)
+        except Exception as err:  # noqa: BLE001 - e.g. new permissions need approval
+            _LOGGER.warning("Auto-update of %s skipped: %s", slug, err)
+            return False
+        finally:
+            self._auto_updating.discard(slug)
+        _LOGGER.info("Auto-updated %s to %s", slug, latest.version)
+        return True
 
     async def ensure_containers(self) -> None:
         """At startup: recreate containers that disappeared (e.g. after the app network

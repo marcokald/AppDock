@@ -58,24 +58,49 @@ class RegistryClient:
         self.session = session
         self._tokens: dict[str, str] = {}
 
+    async def _fetch(
+        self, registry: str, repo: str, url: str, accept: str | None = None,
+    ) -> tuple[dict[str, Any], str | None]:
+        """GET a registry URL with an anonymous pull token: (JSON body, Link header)."""
+        headers = {"Accept": accept} if accept else {}
+        for attempt in range(2):
+            if token := self._tokens.get(f"{registry}/{repo}"):
+                headers["Authorization"] = f"Bearer {token}"
+            async with self.session.get(url, headers=headers) as resp:
+                if resp.status == 401 and attempt == 0:
+                    await self._login(registry, repo, resp.headers.get("WWW-Authenticate", ""))
+                    continue
+                resp.raise_for_status()
+                return await resp.json(content_type=None), resp.headers.get("Link")
+        raise RuntimeError("registry refused the login")
+
+    async def _login(self, registry: str, repo: str, challenge: str) -> None:
+        params = _bearer_params(challenge)
+        if "realm" not in params:
+            raise RuntimeError("registry wants an unknown kind of login")
+        query = {k: v for k, v in params.items() if k in ("service", "scope")}
+        query.setdefault("scope", f"repository:{repo}:pull")
+        async with self.session.get(params["realm"], params=query) as tresp:
+            tdata = await tresp.json(content_type=None)
+        self._tokens[f"{registry}/{repo}"] = tdata.get("token") or tdata.get("access_token")
+
     async def _get(self, registry: str, repo: str, ref: str) -> dict[str, Any]:
         url = f"https://{registry}/v2/{repo}/manifests/{ref}"
-        headers = {"Accept": ACCEPT}
-        if token := self._tokens.get(f"{registry}/{repo}"):
-            headers["Authorization"] = f"Bearer {token}"
-        async with self.session.get(url, headers=headers) as resp:
-            if resp.status == 401 and "Authorization" not in headers:
-                params = _bearer_params(resp.headers.get("WWW-Authenticate", ""))
-                if "realm" not in params:
-                    raise RuntimeError("registry wants an unknown kind of login")
-                query = {k: v for k, v in params.items() if k in ("service", "scope")}
-                query.setdefault("scope", f"repository:{repo}:pull")
-                async with self.session.get(params["realm"], params=query) as tresp:
-                    tdata = await tresp.json(content_type=None)
-                self._tokens[f"{registry}/{repo}"] = tdata.get("token") or tdata.get("access_token")
-                return await self._get(registry, repo, ref)
-            resp.raise_for_status()
-            return await resp.json(content_type=None)
+        return (await self._fetch(registry, repo, url, ACCEPT))[0]
+
+    async def tags(self, image: str, max_pages: int = 10) -> list[str]:
+        """All tags of an image (name without tag), following the registry's pages."""
+        registry, repo = parse_reference(image)
+        url = f"https://{registry}/v2/{repo}/tags/list?n=1000"
+        tags: list[str] = []
+        for _ in range(max_pages):
+            data, link = await self._fetch(registry, repo, url)
+            tags += data.get("tags") or []
+            nxt = re.search(r'<([^>]+)>;\s*rel="next"', link or "")
+            if not nxt:
+                break
+            url = nxt.group(1) if nxt.group(1).startswith("http") else f"https://{registry}{nxt.group(1)}"
+        return tags
 
     async def download_size(self, image: str, tag: str, arch: str) -> int:
         """Compressed size in bytes of the image for this architecture."""

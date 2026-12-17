@@ -25,6 +25,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_store)
     websocket_api.async_register_command(hass, ws_details)
     websocket_api.async_register_command(hass, ws_install)
+    websocket_api.async_register_command(hass, ws_versions)
     websocket_api.async_register_command(hass, ws_add_repository)
     websocket_api.async_register_command(hass, ws_app_options)
     websocket_api.async_register_command(hass, ws_remove_repository)
@@ -216,16 +217,35 @@ async def _service(hass, connection, msg, service, data) -> None:
     vol.Optional("approve", default=[]): [str],
     vol.Optional("options"): dict,
     vol.Optional("ports"): {str: vol.Any(None, int)},
+    vol.Optional("version"): str,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_install(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Install, with default settings or the ones chosen in the install dialog."""
     data = {"slug": msg["slug"], "approve": msg["approve"]}
-    for key in ("options", "ports"):
+    for key in ("options", "ports", "version"):
         if key in msg:
             data[key] = msg[key]
     await _service(hass, connection, msg, "install", data)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "appdock/versions", vol.Required("slug"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_versions(hass, connection, msg) -> None:
+    """Versions of an app that can be installed on this computer, newest first."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "AppDock isn't loaded")
+        return
+    try:
+        versions = await coordinator.client.versions(msg["slug"])
+    except AgentError as err:
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    connection.send_result(msg["id"], {"versions": versions})
 
 
 @websocket_api.websocket_command({
