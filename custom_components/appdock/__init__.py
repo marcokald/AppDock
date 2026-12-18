@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from types import MappingProxyType
 from typing import Any
@@ -43,7 +44,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AppDockConfigEntry) -> b
     _sync_subentries(hass, entry)
     coordinator.subentry_by_slug = _app_subentries(entry)
     entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
-    await _check_agent_version(hass, client)
+    await _check_agent_version(hass, entry, client)
     await async_setup_ingress(hass, entry.data[CONF_SOCKET], entry.data[CONF_TOKEN])
     await _send_host_network(hass, client)
     await async_update_panels(hass, coordinator.data)
@@ -51,18 +52,64 @@ async def async_setup_entry(hass: HomeAssistant, entry: AppDockConfigEntry) -> b
     return True
 
 
-async def _check_agent_version(hass: HomeAssistant, client: AgentClient) -> None:
-    """Show a repair issue when the agent is older than this integration needs."""
+async def _integration_version(hass: HomeAssistant) -> str:
+    from homeassistant.loader import async_get_integration
+
+    return str((await async_get_integration(hass, DOMAIN)).version)
+
+
+async def _check_agent_version(
+    hass: HomeAssistant, entry: AppDockConfigEntry, client: AgentClient,
+) -> None:
+    """Make the agent the same version as this integration, or show a repair issue
+    when it can't be and the agent is older than this integration needs."""
+    try:
+        version = (await client.health()).get("version", "0")
+    except AgentError:
+        return
+    _agent_version_issue(hass, version)
+    wanted = await _integration_version(hass)
+    if version != wanted:
+        entry.async_create_background_task(
+            hass, _match_agent_version(hass, client, version, wanted), "appdock_agent_version")
+
+
+AGENT_SWITCH_TIMEOUT = 300  # seconds: download the new image and restart the agent
+
+
+async def _match_agent_version(
+    hass: HomeAssistant, client: AgentClient, current: str, wanted: str,
+) -> None:
+    """Ask the agent to switch to the integration's version, then wait for it."""
+    try:
+        result = await client.update_agent(wanted)
+    except AgentError as err:  # an agent older than 0.1.2, or one built from source
+        _LOGGER.info("The AppDock agent (%s) stays as it is, not %s: %s", current, wanted, err)
+        return
+    if not result.get("started"):
+        return
+    _LOGGER.info("Switching the AppDock agent from %s to %s", current, wanted)
+    for _ in range(AGENT_SWITCH_TIMEOUT // 5):
+        await asyncio.sleep(5)
+        try:
+            version = (await client.health()).get("version", "0")
+        except AgentError:
+            continue  # restarting
+        if version == wanted:
+            _LOGGER.info("The AppDock agent now runs version %s", version)
+            _agent_version_issue(hass, version)
+            return
+    _LOGGER.warning("The AppDock agent didn't switch to %s; see the agent's log", wanted)
+
+
+def _agent_version_issue(hass: HomeAssistant, version: str) -> None:
+    """Show a repair issue while the agent is older than this integration needs."""
     from awesomeversion import AwesomeVersion
 
     from homeassistant.helpers import issue_registry as ir
 
     from .const import MIN_AGENT_VERSION
 
-    try:
-        version = (await client.health()).get("version", "0")
-    except AgentError:
-        return
     if AwesomeVersion(version) < AwesomeVersion(MIN_AGENT_VERSION):
         ir.async_create_issue(
             hass, DOMAIN, "agent_outdated", is_fixable=False,

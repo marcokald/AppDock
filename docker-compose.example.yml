@@ -36,3 +36,6 @@ services:
     #   # the agent creates "appdock": 172.30.32.0/23, apps in 172.30.33.x, the agent at
     #   # 172.30.32.2 as "supervisor", the same layout as on Home Assistant OS.
     #   - APP_NETWORK=appdock
+    #   # The agent switches itself to the AppDock integration's version. Set to false
+    #   # to update the agent yourself.
+    #   - AGENT_SELF_UPDATE=false
