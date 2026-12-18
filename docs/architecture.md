@@ -47,6 +47,10 @@
 - The agent talks to Home Assistant with a dedicated system user, like the Supervisor;
   removing the integration deletes it.
 - `ALLOWED_REPOSITORIES` limits which repositories can be added.
+- The agent only replaces itself with its own published image
+  (`ghcr.io/marcokald/homeassistant-appdock-agent`), in the version Home Assistant
+  asks for; an agent built from source is never replaced. `AGENT_SELF_UPDATE=false`
+  turns this off.
 
 ### Limits
 

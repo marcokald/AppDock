@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+* The agent follows the integration: when you install or update the AppDock integration,
+  the agent switches to the same version by itself, so you no longer update the agent
+  container by hand. Your apps keep running while it switches. Agents you build
+  yourself aren't switched; to turn this off, set `AGENT_SELF_UPDATE=false`.
+
 ## 0.1.1
 
 * Install a specific version of an app: the app's dialog in the App store lists the

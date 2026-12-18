@@ -99,6 +99,11 @@ class AgentClient:
     async def info(self) -> dict:
         return await self._request("GET", "/v1/info")
 
+    async def update_agent(self, version: str) -> dict:
+        """Ask the agent to switch itself to this version of its published image."""
+        return await self._request("POST", "/v1/agent/update", json={"version": version},
+                                   timeout=LONG_TIMEOUT)
+
     # --- repositories / store -------------------------------------------------
     async def add_repository(self, url: str) -> list[str]:
         return await self._request("POST", "/v1/repositories", json={"url": url}, timeout=LONG_TIMEOUT)

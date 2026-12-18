@@ -493,6 +493,44 @@ async def test_updates_through_home_assistant(hass: HomeAssistant, agent, hass_w
     assert hass.states.get("update.mosquitto_broker_update").state == "off"
 
 
+async def test_agent_switches_to_the_integration_version(hass: HomeAssistant, agent, caplog) -> None:
+    from appdock_agent import __version__, self_update
+
+    asked = []
+
+    async def start(docker, version):
+        asked.append(version)
+
+    with patch("custom_components.appdock._integration_version", return_value="9.9.9"), \
+            patch.object(self_update, "start", start), \
+            patch("custom_components.appdock.AGENT_SWITCH_TIMEOUT", 0):  # don't wait for it
+        entry = await _setup(hass)
+        await hass.async_block_till_done()
+    assert asked == ["9.9.9"]
+    assert f"Switching the AppDock agent from {__version__} to 9.9.9" in caplog.text
+
+    # An agent that can't switch (built from source, or older) just stays as it is.
+    with patch("custom_components.appdock._integration_version", return_value="9.9.8"):
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+    assert "stays as it is, not 9.9.8" in caplog.text
+
+
+async def test_same_version_asks_nothing(hass: HomeAssistant, agent) -> None:
+    from appdock_agent import __version__, self_update
+
+    asked = []
+
+    async def start(docker, version):
+        asked.append(version)
+
+    with patch("custom_components.appdock._integration_version", return_value=__version__), \
+            patch.object(self_update, "start", start):
+        await _setup(hass)
+        await hass.async_block_till_done()
+    assert asked == []
+
+
 async def test_outdated_agent_shows_repair_issue(hass: HomeAssistant, agent) -> None:
     from homeassistant.helpers import issue_registry as ir
 
