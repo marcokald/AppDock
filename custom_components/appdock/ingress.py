@@ -37,7 +37,7 @@ INGRESS_PREFIX = "/api/appdock/ingress"
 COOKIE = "appdock_ingress"
 SESSION_TTL = 15 * 60
 PANEL_ELEMENT = "appdock-panel"
-ASSET_VERSION = "2"  # bump when a file in frontend/ changes (browser cache)
+ASSET_VERSION = "3"  # bump when a file in frontend/ changes (browser cache)
 STATIC_URL = "/appdock_static"
 # frontend/ again, under a path that changes with ASSET_VERSION: the AppDock page is
 # split into ES modules whose relative imports don't carry a ?v= query, so the

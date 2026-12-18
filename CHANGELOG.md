@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 * The agent follows the integration: when you install or update the AppDock integration,
   the agent switches to the same version by itself, so you no longer update the agent
   container by hand. Your apps keep running while it switches. Agents you build
   yourself aren't switched; to turn this off, set `AGENT_SELF_UPDATE=false`.
+* Needs the 0.1.2 agent: update it once more by hand with
+  `docker compose pull && docker compose up -d` in the agent's folder. From then on it
+  follows the integration.
 
 ## 0.1.1
 

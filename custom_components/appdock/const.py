@@ -21,4 +21,4 @@ SCAN_INTERVAL_SECONDS = 30
 SYSTEM_USER_NAME = "AppDock agent"
 
 # The integration needs at least this agent version (agent image: ghcr.io/marcokald/homeassistant-appdock-agent).
-MIN_AGENT_VERSION = "0.1.1"
+MIN_AGENT_VERSION = "0.1.2"
