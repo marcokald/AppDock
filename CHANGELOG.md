@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0
+
+* Error messages show in front of an open dialog; before, they appeared behind it,
+  under the dialog's dark backdrop.
+
 ## 0.1.2
 
 * The agent follows the integration: when you install or update the AppDock integration,
