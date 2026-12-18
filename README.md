@@ -150,8 +150,8 @@ docker restart homeassistant
 You should now have `custom_components/appdock/manifest.json` in Home Assistant's config
 folder. A manual install
 isn't updated automatically, and Home Assistant doesn't tell you about new versions: to
-upgrade, repeat these steps with the new release, then update the agent as described in
-[Upgrading](docs/upgrading.md).
+upgrade, repeat these steps with the new release and restart Home Assistant; the agent
+then switches to the same version by itself (see [Upgrading](docs/upgrading.md)).
 
 </details>
 

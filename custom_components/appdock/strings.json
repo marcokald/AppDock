@@ -188,7 +188,7 @@
   "issues": {
     "agent_outdated": {
       "title": "The AppDock agent needs an update",
-      "description": "The agent container runs version {version}, but this version of the integration needs {required} or newer. Some features won't work until you update it.\n\nRun `docker compose pull homeassistant-appdock-agent && docker compose up -d` (or `docker compose up -d --build` if you build the agent yourself), then restart Home Assistant."
+      "description": "The agent container runs version {version}, but this version of the integration needs {required} or newer. Some features won't work until you update it.\n\nFrom version 0.1.2 on, the agent switches to the integration's version by itself. This one can't: run `docker compose pull homeassistant-appdock-agent && docker compose up -d` (or `docker compose up -d --build` if you build the agent yourself), then restart Home Assistant."
     }
   }
 }

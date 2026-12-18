@@ -41,8 +41,9 @@ Then build and start it:
 docker compose up -d --build homeassistant-appdock-agent
 ```
 
-Keep the `image:` name local (not `ghcr.io/...`), so `docker compose pull` never
-replaces your own build with the published one.
+Keep the `image:` name local (not `ghcr.io/...`), so neither `docker compose pull` nor
+the agent's own switch to the integration's version replaces your build with the
+published one.
 
 ## Building without Compose
 

@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 import aiohttp
 from aiohttp import web
 
-from . import __version__, status_page
+from . import __version__, self_update, status_page
 from .backups import Backups
 from .container import container_name
 from .manager import AppError, Manager
@@ -198,7 +198,20 @@ async def info(request: web.Request) -> web.Response:
         "version": __version__, "arch": m.settings.arch,
         "repositories": m.state.repositories, "apps_installed": len(m.state.apps),
         "store_size": len(m.store.apps), "ha_connected": m.ha.configured,
+        "self_update": await self_update.status(getattr(m.backend, "docker", None)),
     })
+
+
+async def agent_update(request: web.Request) -> web.Response:
+    """Switch the agent to another version of its published image (HA's version)."""
+    version = str((await _body(request)).get("version", "")).strip()
+    if not version or version == __version__:
+        return web.json_response({"started": False, "version": __version__})
+    try:
+        await self_update.start(getattr(_m(request).backend, "docker", None), version)
+    except self_update.SelfUpdateError as err:
+        return web.json_response({"error": "self_update", "message": str(err)}, status=400)
+    return web.json_response({"started": True, "version": version})
 
 
 async def repositories(request: web.Request) -> web.Response:
@@ -556,6 +569,7 @@ def create_app(manager: Manager, pairing_files: list[Path] | None = None) -> web
     r.add_post("/v1/pair", pair)
     r.add_post("/v1/unpair", unpair)
     r.add_get("/v1/info", info)
+    r.add_post("/v1/agent/update", agent_update)
     r.add_post("/v1/host", host)
     r.add_get("/v1/repositories", repositories)
     r.add_post("/v1/repositories", repository_add)

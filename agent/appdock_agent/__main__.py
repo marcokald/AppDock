@@ -11,7 +11,7 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
-from . import __version__, ha_api, supervisor_api
+from . import __version__, ha_api, self_update, supervisor_api
 from .docker_backend import DockerBackend
 from .ha_client import HAClient
 from .manager import Manager
@@ -38,6 +38,7 @@ async def run() -> None:
         settings.timezone = state.data["ha"]["time_zone"]
     backend = DockerBackend(settings.docker_url)
     await backend.load_own_mounts(settings.app_network)
+    await self_update.collect_helpers(backend.docker)  # after switching versions
 
     session = aiohttp.ClientSession()
     ha = HAClient(session)
