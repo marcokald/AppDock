@@ -124,9 +124,10 @@ export const STYLES = `
         dialog .foot .left { margin-right: auto; }
         .repo-row { display: flex; align-items: center; justify-content: space-between; gap: 8px;
                     border-bottom: 1px solid var(--divider-color, #eee); padding: 4px 0; word-break: break-all; }
-        .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10;
+        .toast { position: fixed; inset: auto; bottom: 16px; left: 50%; transform: translateX(-50%);
+                 z-index: 10; margin: 0; border: 0; overflow: visible;
                  background: var(--error-color, #db4437); color: white; padding: 10px 16px;
-                 border-radius: 8px; max-width: 90vw; }
+                 border-radius: 8px; max-width: 90vw; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
         .toast.ok { background: var(--success-color, #43a047); }
         .progress-slot:empty { display: none; }
         .progress-slot { display: flex; flex-direction: column; gap: 4px; }

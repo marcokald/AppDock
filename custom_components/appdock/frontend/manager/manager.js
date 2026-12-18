@@ -84,7 +84,17 @@ export class AppDockManager extends HTMLElement {
     const toast = document.createElement("div");
     toast.className = "toast" + (error ? "" : " ok");
     toast.textContent = text;
-    this.shadowRoot.appendChild(toast);
+    // An open dialog sits in the browser's top layer, above everything on the page: as a
+    // popover the message joins that layer, in front of the dialog and its backdrop.
+    // Browsers without popovers get it inside the open dialog instead.
+    const dialog = this.shadowRoot.querySelector("dialog[open]");
+    if (toast.showPopover) {
+      toast.popover = "manual";
+      this.shadowRoot.appendChild(toast);
+      toast.showPopover();
+    } else {
+      (dialog || this.shadowRoot).appendChild(toast);
+    }
     setTimeout(() => toast.remove(), 7000);
   }
 
