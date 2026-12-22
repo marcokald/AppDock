@@ -134,7 +134,7 @@ export class InstallDialog {
       go.textContent = "Installing…";
       try {
         await this._withProgress([app.slug], () =>
-          this._hass.callWS(this._installMessage(app, version.value(), { approve: perms })),
+          this._callWithPassword(this._installMessage(app, version.value(), { approve: perms })),
         );
         this._toast(`${app.name} is installed.`, false);
         this._flowDone(app.slug);
@@ -148,9 +148,12 @@ export class InstallDialog {
           this._toast(`Installing ${app.name} was cancelled.`, false);
           return;
         }
-        this._toast(
-          `${err.message || err} — if the app needs settings first, use “Customize & install…”.`,
-        );
+        const text = err.message || String(err);
+        // Settings can't help when the agent refuses new apps (ALLOW_INSTALL=false) or
+        // the install password was the problem.
+        this._toast(text.includes("ALLOW_INSTALL") || String(err.code).startsWith("password")
+          ? text
+          : `${text} — if the app needs settings first, use “Customize & install…”.`);
       }
     });
   }
@@ -220,7 +223,7 @@ export class InstallDialog {
         go.textContent = "Installing…";
         const msg = this._installMessage(app, version.value(), { approve: perms, options: values });
         if (!ports.empty) msg.ports = ports.value();
-        await this._withProgress([app.slug], () => this._hass.callWS(msg));
+        await this._withProgress([app.slug], () => this._callWithPassword(msg));
         dialog.close();
         this._toast(`${app.name} is installed.`, false);
         this._flowDone(app.slug);

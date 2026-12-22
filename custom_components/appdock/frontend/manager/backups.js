@@ -135,7 +135,7 @@ export class BackupsTab {
       go.disabled = true;
       go.textContent = "Restoring…";
       try {
-        await this._hass.callWS({
+        await this._callWithPassword({
           type: "appdock/backup_restore",
           name: backup.name,
           approve: info.permissions,

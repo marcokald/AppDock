@@ -66,6 +66,10 @@ export const STYLES = `
         dialog h2 { flex: 1; margin: 0; font-size: 18px; font-weight: 500; }
         dialog .body { padding: 12px 16px; overflow: auto; max-height: 60vh; }
         dialog pre { margin: 0; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+        dialog.password { width: min(420px, 94vw); }
+        dialog.password input { width: 100%; box-sizing: border-box; padding: 8px 10px;
+          font-size: 16px; border: 1px solid var(--divider-color, #ccc); border-radius: 6px;
+          background: var(--card-background-color, #fff); color: var(--primary-text-color); }
         dialog .foot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;
                        padding: 12px 16px; border-top: 1px solid var(--divider-color, #ddd); }
         .perms { background: var(--secondary-background-color); border-radius: 8px;

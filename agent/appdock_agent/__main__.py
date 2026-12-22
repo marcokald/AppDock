@@ -29,6 +29,7 @@ UPDATE_CHECK_SECONDS = int(os.environ.get("UPDATE_CHECK_HOURS", "6")) * 3600
 
 async def run() -> None:
     settings = Settings()
+    os.environ.pop("INSTALL_PASSWORD", None)  # Manager keeps only a key derived from it
     for folder in (settings.apps_dir, settings.addon_configs_dir, settings.repos_dir,
                    settings.local_apps_dir):
         folder.mkdir(parents=True, exist_ok=True)
