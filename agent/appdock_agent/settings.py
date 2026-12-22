@@ -53,6 +53,9 @@ class Settings:
     # gets into Home Assistant can't change it.
     allow_install: bool = os.environ.get("ALLOW_INSTALL", "").strip().lower() \
         not in ("0", "false", "no", "off")
+    # INSTALL_PASSWORD: new apps only with this password (see install_password.py). The
+    # agent keeps only a key derived from it, and removes it from its environment.
+    install_password: str = os.environ.get("INSTALL_PASSWORD", "")
     # Comma-separated list of allowed repository URL prefixes. Empty = any.
     allowed_repositories: list[str] = field(
         default_factory=lambda: [

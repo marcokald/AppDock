@@ -15,6 +15,7 @@ from typing import Any
 
 from .container import MountContext, build_container_spec, container_name
 from .options import dev_paths, device_values, validate
+from .install_password import InstallPassword
 from .policy import NewAppsBlocked, PolicyError, check_install
 from .progress import PullProgress
 from .settings import Settings
@@ -75,6 +76,8 @@ class Manager:
         self._auto_updating: set[str] = set()
         self._background: set[asyncio.Task] = set()  # keeps running tasks referenced
         self._cancelled: set[str] = set()
+        self.install_password = InstallPassword(settings.install_password)
+        settings.install_password = ""  # only the derived key is kept
 
     def _lock(self, slug: str) -> asyncio.Lock:
         return self._locks.setdefault(slug, asyncio.Lock())
@@ -228,7 +231,9 @@ class Manager:
         devices: list[str] | None = None,
         start: bool = True,
         version: str | None = None,
+        password: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        """password: the answer to an install password challenge (INSTALL_PASSWORD)."""
         async with self._lock(slug):
             if slug in self.state.apps:
                 raise AppError(f"App '{slug}' is already installed")
@@ -254,6 +259,8 @@ class Manager:
                 granted.append(f"device:{dev}")
             merged = {**(app.config.get("options") or {}), **(options or {})}
             clean = validate(app.config.get("schema"), merged)
+            # Last: approvals and settings are asked for before the password.
+            self.install_password.check(password)
             self.progress[slug] = self._progress_record("install", phase="preparing")
             task = asyncio.ensure_future(
                 self._install(slug, app, granted, clean, ports, devices, start))

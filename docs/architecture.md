@@ -51,6 +51,11 @@
   that isn't installed. Updates of installed apps still work, and can't ask for more
   access than was approved. With this, a stolen Home Assistant login can't be used to
   install an app with access to the computer.
+- `INSTALL_PASSWORD` asks for a password for the same things. The agent derives a key
+  from it at startup (PBKDF2, random salt) and drops the password from its environment.
+  For each install, Home Assistant gets a single-use challenge from the agent, derives
+  the same key from the password the user typed, and sends HMAC(key, challenge). Wrong
+  answers lock installing for a while.
 - The agent only replaces itself with its own published image
   (`ghcr.io/marcokald/homeassistant-appdock-agent`), in the version Home Assistant
   asks for; an agent built from source is never replaced. `AGENT_SELF_UPDATE=false`
@@ -66,5 +71,6 @@ reviewed by AppDock. Treat installing an app like running software from its auth
 your computer.
 
 Anyone with an administrator login to Home Assistant can install apps. To add security,
-set `ALLOW_INSTALL=false` on the agent once your apps are installed: then a stolen login
-can't install new ones.
+set `INSTALL_PASSWORD` on the agent, so installing asks for a password, or
+`ALLOW_INSTALL=false` once your apps are installed: then a stolen login can't install
+new ones.

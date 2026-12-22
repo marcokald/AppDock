@@ -38,6 +38,10 @@ install:
       example: "6.4.3"
       selector:
         text:
+    password:
+      selector:
+        text:
+          type: password
 
 uninstall:
   fields:

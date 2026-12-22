@@ -166,6 +166,55 @@ export class AppDockManager extends HTMLElement {
     if (!dialog.open) dialog.showModal();
     return dialog;
   }
+
+  /** callWS for an install or restore: asks for the agent's install password when it
+   * wants one (INSTALL_PASSWORD), and sends it along. */
+  async _callWithPassword(msg) {
+    let password;
+    for (;;) {
+      try {
+        return await this._hass.callWS(password ? { ...msg, password } : msg);
+      } catch (err) {
+        if (err.code !== "password_required" && err.code !== "password_wrong") throw err;
+        password = await this._askPassword(err.code === "password_wrong");
+        if (password === null) {
+          throw { code: "password_cancelled", message: "Not installed: no install password entered." };
+        }
+      }
+    }
+  }
+
+  /** A small dialog on top of the open one; resolves with the password, or null. */
+  _askPassword(wrong) {
+    return new Promise((resolve) => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "password";
+      dialog.innerHTML = `
+        <div class="bar"><h2>Install password</h2></div>
+        <form method="dialog">
+          <div class="body">
+            <p>${wrong ? "<b>Wrong password.</b> " : ""}This AppDock agent asks for its
+              install password to install new apps.</p>
+            <input type="password" autocomplete="off" required aria-label="Install password">
+          </div>
+          <div class="foot">
+            <button type="button" class="cancel">Cancel</button>
+            <button type="submit" class="primary">Continue</button>
+          </div>
+        </form>`;
+      const input = dialog.querySelector("input");
+      let result = null;
+      dialog.querySelector("form").addEventListener("submit", () => (result = input.value));
+      dialog.querySelector(".cancel").addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () => {
+        dialog.remove();
+        resolve(result);
+      });
+      this.shadowRoot.appendChild(dialog);
+      dialog.showModal();
+      input.focus();
+    });
+  }
 }
 
 /** Copy the methods of each class onto target's prototype (non-enumerable, like class methods). */

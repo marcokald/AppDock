@@ -36,6 +36,9 @@ services:
     #   # uninstalled, but nothing new is installed, not even from a backup. Someone who
     #   # gets into your Home Assistant account can't change this.
     #   - ALLOW_INSTALL=false
+    #   # Or: new apps only with this password, asked for when you install one. Home
+    #   # Assistant never sends it to the agent, only a one-time proof that it's right.
+    #   - INSTALL_PASSWORD=choose-a-long-password
     #   # Use a Docker network of your own for the apps (the agent joins it). By default
     #   # the agent creates "appdock": 172.30.32.0/23, apps in 172.30.33.x, the agent at
     #   # 172.30.32.2 as "supervisor", the same layout as on Home Assistant OS.

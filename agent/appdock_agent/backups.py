@@ -30,6 +30,7 @@ from typing import Any
 
 from .container import container_name
 from .manager import AppError, Manager
+from .install_password import InstallPasswordError
 from .policy import NewAppsBlocked, PolicyError, check_install
 from .store import AppDefinition
 
@@ -232,7 +233,8 @@ class Backups:
         self.path(name).unlink()
 
     # --- restore --------------------------------------------------------------------
-    async def restore(self, name: str, approve: list[str], trusted: bool = False) -> dict[str, Any]:
+    async def restore(self, name: str, approve: list[str], trusted: bool = False,
+                      password: dict[str, Any] | None = None) -> dict[str, Any]:
         """Restore one app. trusted: from a restored Home Assistant backup, which the
         admin chose to restore, so the access approved back then is kept (like HA OS)."""
         file = self.path(name)
@@ -248,6 +250,10 @@ class Backups:
             installed = slug in self.m.state.apps
             if not installed and not self.m.settings.allow_install:
                 raise NewAppsBlocked  # restoring it would install it
+            if not installed and trusted and self.m.install_password.enabled:
+                raise InstallPasswordError(  # nobody to ask for it during an HA restore
+                    "password_required", "Not installed: an install password is set. "
+                    "Restore this app from its snapshot under Snapshots, with the password.")
             if trusted:
                 if installed:
                     await self.m.stop(slug)
@@ -260,6 +266,7 @@ class Backups:
                 if missing := [p for p in saved.get("granted", []) if p.startswith("device:") and p not in approve]:
                     raise PolicyError("Approval required for: " + ", ".join(missing))
                 granted = list(dict.fromkeys(granted + [p for p in saved.get("granted", []) if p in approve]))
+                self.m.install_password.check(password)
             else:
                 await self.m.stop(slug)
                 granted = self.m.record(slug)["granted"]

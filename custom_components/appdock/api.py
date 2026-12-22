@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import hmac
 from typing import Any
 
 import aiohttp
@@ -32,6 +35,28 @@ class AgentPermissionError(AgentError):
 
 class AgentNewAppsBlockedError(AgentError):
     """ALLOW_INSTALL=false on the agent: no new apps, whatever is approved."""
+
+
+PASSWORD_ERRORS = ("password_required", "password_wrong", "password_locked")
+
+
+class AgentPasswordError(AgentError):
+    """INSTALL_PASSWORD on the agent. code: one of PASSWORD_ERRORS."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def password_proof(challenge: dict[str, Any], password: str) -> dict[str, str]:
+    """Answer the agent's challenge: proves the password without sending it.
+
+    Slow on purpose (PBKDF2): run it in an executor.
+    """
+    key = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(challenge["salt"]),
+                              int(challenge["iterations"]))
+    proof = hmac.new(key, bytes.fromhex(challenge["nonce"]), hashlib.sha256).hexdigest()
+    return {"nonce": challenge["nonce"], "proof": proof}
 
 
 class AgentClient:
@@ -69,6 +94,8 @@ class AgentClient:
                 if resp.status == 403:
                     if data.get("error") == "invalid_code":
                         raise AgentAuthError("Invalid pairing code")
+                    if data.get("error") in PASSWORD_ERRORS:
+                        raise AgentPasswordError(data["error"], data.get("message", ""))
                     if data.get("error") == "new_apps_blocked":
                         raise AgentNewAppsBlockedError(data.get("message", ""))
                     raise AgentPermissionError(data.get("message", "Permission required"))
@@ -138,6 +165,19 @@ class AgentClient:
     async def apps(self) -> list[dict]:
         return await self._request("GET", "/v1/apps")
 
+    async def install_challenge(self) -> dict:
+        return await self._request("GET", "/v1/install/challenge")
+
+    async def password_answer(self, password: str | None) -> dict[str, str] | None:
+        """What to send for the install password typed by the user (None: nothing typed)."""
+        if not password:
+            return None
+        challenge = await self.install_challenge()
+        if not challenge.get("required"):
+            return None
+        return await asyncio.get_running_loop().run_in_executor(
+            None, password_proof, challenge, password)
+
     async def install(self, slug: str, **body: Any) -> dict:
         return await self._request(
             "POST", f"/v1/apps/{slug}/install",
@@ -185,9 +225,13 @@ class AgentClient:
     async def backup_info(self, name: str) -> dict:
         return await self._request("GET", f"/v1/backups/{name}")
 
-    async def backup_restore(self, name: str, approve: list[str]) -> dict:
+    async def backup_restore(self, name: str, approve: list[str],
+                             password: dict[str, str] | None = None) -> dict:
+        body: dict[str, Any] = {"approve": approve}
+        if password:
+            body["password"] = password
         return await self._request("POST", f"/v1/backups/{name}/restore",
-                                   json={"approve": approve}, timeout=LONG_TIMEOUT)
+                                   json=body, timeout=LONG_TIMEOUT)
 
     async def backup_delete(self, name: str) -> dict:
         return await self._request("DELETE", f"/v1/backups/{name}")

@@ -89,6 +89,11 @@ services:
       - /path/to/homeassistant/config:/homeassistant   # HA's /config folder
       - ./apps-data:/data                              # apps and their data
       - ./share:/share
+    # Recommended: set at least one of these, so someone who gets into your Home
+    # Assistant account can't install apps with access to your computer.
+    # environment:
+    #   - INSTALL_PASSWORD=choose-a-long-password   # new apps only with this password
+    #   - ALLOW_INSTALL=false                       # no new apps at all, set after installing your apps
 ```
 
 You can also add this service to your Home Assistant Compose file instead. Either way,
@@ -180,7 +185,8 @@ To only allow certain app repositories, set `ALLOWED_REPOSITORIES` (see the Comp
 Once you've installed the apps you want, you can block new ones with
 `ALLOW_INSTALL=false`. Your apps keep running and updating, but nothing new can be
 installed, so someone who gets into your Home Assistant account can't add a (malicious)
-app with access to your computer. Remove the line when you want to install an app again. See
+app with access to your computer. Remove the line when you want to install an app again. Or set `INSTALL_PASSWORD` to a password of your own: the
+AppDock page then asks for it whenever you install a new app. See
 [SECURITY.md](SECURITY.md#limiting-what-a-home-assistant-login-can-do) for details.
 
 ## Documentation

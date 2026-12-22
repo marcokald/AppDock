@@ -20,6 +20,7 @@ from .backups import Backups
 from .container import container_name
 from .manager import AppError, Manager
 from .options import OptionsError, validate
+from .install_password import InstallPasswordError
 from .policy import NewAppsBlocked, PolicyError
 from .proxy import forward_headers, is_websocket, proxy_http, proxy_websocket
 
@@ -89,6 +90,8 @@ async def auth_middleware(request: web.Request, handler):
 async def error_middleware(request: web.Request, handler):
     try:
         return await handler(request)
+    except InstallPasswordError as err:
+        return web.json_response({"error": err.code, "message": str(err)}, status=403)
     except NewAppsBlocked as err:
         return web.json_response({"error": "new_apps_blocked", "message": str(err)}, status=403)
     except PolicyError as err:
@@ -316,6 +319,7 @@ async def app_install(request: web.Request) -> web.Response:
         devices=body.get("devices"),
         start=bool(body.get("start", True)),
         version=body.get("version") or None,
+        password=body.get("password") or None,
     )
     return web.json_response(result)
 
@@ -494,7 +498,13 @@ async def backup_create(request: web.Request) -> web.Response:
 async def backup_restore(request: web.Request) -> web.Response:
     body = await _body(request)
     return web.json_response(await request.app[BACKUPS_KEY].restore(
-        request.match_info["name"], list(body.get("approve", []))))
+        request.match_info["name"], list(body.get("approve", [])),
+        password=body.get("password") or None))
+
+
+async def install_challenge(request: web.Request) -> web.Response:
+    """A single-use challenge for the install password (required: false when none is set)."""
+    return web.json_response(_m(request).install_password.challenge())
 
 
 async def backup_info(request: web.Request) -> web.Response:
@@ -572,6 +582,7 @@ def create_app(manager: Manager, pairing_files: list[Path] | None = None) -> web
     r.add_post("/v1/unpair", unpair)
     r.add_get("/v1/info", info)
     r.add_post("/v1/agent/update", agent_update)
+    r.add_get("/v1/install/challenge", install_challenge)
     r.add_post("/v1/host", host)
     r.add_get("/v1/repositories", repositories)
     r.add_post("/v1/repositories", repository_add)
