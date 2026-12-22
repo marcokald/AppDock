@@ -620,3 +620,17 @@ def test_status_page_copies_are_identical():
     root = Path(__file__).parent.parent
     assert (root / "agent/appdock_agent/status_page.py").read_text() == \
         (root / "custom_components/appdock/status_page.py").read_text()
+
+
+async def test_blocked_install_says_only_why(hass: HomeAssistant, agent) -> None:
+    """No "approve" hint: approving access can't help when new apps are turned off."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    manager, _, _ = agent
+    await _setup(hass)
+    manager.settings.allow_install = False
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(
+            DOMAIN, "install", {"slug": MOSQ}, blocking=True, return_response=True)
+    assert str(err.value) == ("Installing new apps is turned off on this AppDock agent "
+                              "(ALLOW_INSTALL=false). Installed apps can still be updated.")

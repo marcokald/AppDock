@@ -15,7 +15,7 @@ from typing import Any
 
 from .container import MountContext, build_container_spec, container_name
 from .options import dev_paths, device_values, validate
-from .policy import PolicyError, check_install
+from .policy import NewAppsBlocked, PolicyError, check_install
 from .progress import PullProgress
 from .settings import Settings
 from .state import State
@@ -232,6 +232,8 @@ class Manager:
         async with self._lock(slug):
             if slug in self.state.apps:
                 raise AppError(f"App '{slug}' is already installed")
+            if not self.settings.allow_install:
+                raise NewAppsBlocked
             app = self.store.apps.get(slug)
             if not app:
                 raise AppError(f"Unknown app '{slug}'")

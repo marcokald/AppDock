@@ -30,7 +30,7 @@ from typing import Any
 
 from .container import container_name
 from .manager import AppError, Manager
-from .policy import PolicyError, check_install
+from .policy import NewAppsBlocked, PolicyError, check_install
 from .store import AppDefinition
 
 _LOGGER = logging.getLogger(__name__)
@@ -246,6 +246,8 @@ class Backups:
 
         async with self._lock:
             installed = slug in self.m.state.apps
+            if not installed and not self.m.settings.allow_install:
+                raise NewAppsBlocked  # restoring it would install it
             if trusted:
                 if installed:
                     await self.m.stop(slug)

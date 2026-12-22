@@ -177,6 +177,12 @@ container again (`docker rm -f homeassistant-appdock-agent`, then the same comma
 
 To only allow certain app repositories, set `ALLOWED_REPOSITORIES` (see the Compose file).
 
+Once you've installed the apps you want, you can block new ones with
+`ALLOW_INSTALL=false`. Your apps keep running and updating, but nothing new can be
+installed, so someone who gets into your Home Assistant account can't add a (malicious)
+app with access to your computer. Remove the line when you want to install an app again. See
+[SECURITY.md](SECURITY.md#limiting-what-a-home-assistant-login-can-do) for details.
+
 ## Documentation
 
 - [User guide](docs/user-guide.md): using AppDock, snapshots and backups, updates, your

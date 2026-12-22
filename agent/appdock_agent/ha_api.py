@@ -20,7 +20,7 @@ from .backups import Backups
 from .container import container_name
 from .manager import AppError, Manager
 from .options import OptionsError, validate
-from .policy import PolicyError
+from .policy import NewAppsBlocked, PolicyError
 from .proxy import forward_headers, is_websocket, proxy_http, proxy_websocket
 
 _LOGGER = logging.getLogger(__name__)
@@ -89,6 +89,8 @@ async def auth_middleware(request: web.Request, handler):
 async def error_middleware(request: web.Request, handler):
     try:
         return await handler(request)
+    except NewAppsBlocked as err:
+        return web.json_response({"error": "new_apps_blocked", "message": str(err)}, status=403)
     except PolicyError as err:
         return web.json_response({"error": "permission_required", "message": str(err)}, status=403)
     except (AppError, OptionsError, ValueError) as err:

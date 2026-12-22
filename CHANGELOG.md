@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+* `ALLOW_INSTALL=false` on the agent stops new apps from being installed, also from
+  backups, while installed apps keep updating. Someone who gets into your Home
+  Assistant account then can't install apps that give them access to your computer.
+
 ## 1.0.0
 
 * Error messages show in front of an open dialog; before, they appeared behind it,

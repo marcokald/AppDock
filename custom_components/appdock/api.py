@@ -30,6 +30,10 @@ class AgentPermissionError(AgentError):
     """The app needs permissions that weren't approved."""
 
 
+class AgentNewAppsBlockedError(AgentError):
+    """ALLOW_INSTALL=false on the agent: no new apps, whatever is approved."""
+
+
 class AgentClient:
     def __init__(self, socket_path: str, token: str | None = None) -> None:
         self._socket_path = socket_path
@@ -65,6 +69,8 @@ class AgentClient:
                 if resp.status == 403:
                     if data.get("error") == "invalid_code":
                         raise AgentAuthError("Invalid pairing code")
+                    if data.get("error") == "new_apps_blocked":
+                        raise AgentNewAppsBlockedError(data.get("message", ""))
                     raise AgentPermissionError(data.get("message", "Permission required"))
                 if resp.status == 400 and data.get("error") == "ha_unreachable":
                     raise AgentHAUnreachableError(data.get("message", ""))

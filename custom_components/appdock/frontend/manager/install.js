@@ -148,9 +148,11 @@ export class InstallDialog {
           this._toast(`Installing ${app.name} was cancelled.`, false);
           return;
         }
-        this._toast(
-          `${err.message || err} — if the app needs settings first, use “Customize & install…”.`,
-        );
+        const text = err.message || String(err);
+        // Settings can't help when the agent refuses new apps (ALLOW_INSTALL=false).
+        this._toast(text.includes("ALLOW_INSTALL")
+          ? text
+          : `${text} — if the app needs settings first, use “Customize & install…”.`);
       }
     });
   }

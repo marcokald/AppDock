@@ -48,6 +48,11 @@ class Settings:
     # it can't resolve app hostnames; discovery info is rewritten to this host and the
     # published port. Set to an empty string if HA is attached to the app network.
     ha_app_host: str = os.environ.get("HA_APP_HOST", "127.0.0.1")
+    # ALLOW_INSTALL=false: no new apps, not even from a backup; installed apps can still
+    # be updated, started, stopped and uninstalled. Set on the agent, so someone who
+    # gets into Home Assistant can't change it.
+    allow_install: bool = os.environ.get("ALLOW_INSTALL", "").strip().lower() \
+        not in ("0", "false", "no", "off")
     # Comma-separated list of allowed repository URL prefixes. Empty = any.
     allowed_repositories: list[str] = field(
         default_factory=lambda: [
