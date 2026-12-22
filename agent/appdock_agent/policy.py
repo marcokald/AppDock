@@ -67,6 +67,14 @@ def requested_permissions(cfg: dict[str, Any]) -> list[str]:
     return perms
 
 
+class NewAppsBlocked(PolicyError):
+    """ALLOW_INSTALL=false: not a matter of approving access, so no approval helps."""
+
+    def __init__(self) -> None:
+        super().__init__("Installing new apps is turned off on this AppDock agent "
+                         "(ALLOW_INSTALL=false). Installed apps can still be updated.")
+
+
 def check_install(cfg: dict[str, Any], approved: list[str]) -> list[str]:
     """Raise PolicyError unless every requested permission is approved.
 

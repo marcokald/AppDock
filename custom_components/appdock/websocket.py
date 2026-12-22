@@ -10,7 +10,7 @@ from homeassistant import data_entry_flow
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
-from .api import AgentError
+from .api import AgentError, AgentPasswordError
 from .const import DOMAIN
 from .permissions import describe_permission
 from .ingress import panel_url, webui_url
@@ -206,7 +206,10 @@ async def _service(hass, connection, msg, service, data) -> None:
         result = await hass.services.async_call(
             DOMAIN, service, data, blocking=True, return_response=wants)
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "failed", str(err))
+        # The AppDock page asks for the install password on these codes.
+        cause = err.__cause__
+        code = cause.code if isinstance(cause, AgentPasswordError) else "failed"
+        connection.send_error(msg["id"], code, str(err))
         return
     connection.send_result(msg["id"], result)
 
@@ -218,13 +221,14 @@ async def _service(hass, connection, msg, service, data) -> None:
     vol.Optional("options"): dict,
     vol.Optional("ports"): {str: vol.Any(None, int)},
     vol.Optional("version"): str,
+    vol.Optional("password"): str,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_install(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Install, with default settings or the ones chosen in the install dialog."""
     data = {"slug": msg["slug"], "approve": msg["approve"]}
-    for key in ("options", "ports", "version"):
+    for key in ("options", "ports", "version", "password"):
         if key in msg:
             data[key] = msg[key]
     await _service(hass, connection, msg, "install", data)
@@ -376,6 +380,7 @@ async def ws_backup_info(hass, connection, msg) -> None:
     vol.Required("type"): "appdock/backup_restore",
     vol.Required("name"): str,
     vol.Optional("approve", default=[]): [str],
+    vol.Optional("password"): str,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -387,7 +392,12 @@ async def ws_backup_restore(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "not_loaded", "AppDock isn't connected")
         return
     try:
-        result = await coordinator.client.backup_restore(msg["name"], msg["approve"])
+        client = coordinator.client
+        result = await client.backup_restore(
+            msg["name"], msg["approve"], await client.password_answer(msg.get("password")))
+    except AgentPasswordError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
     except (AgentError, AgentPermissionError) as err:
         connection.send_error(msg["id"], "agent_error", str(err))
         return

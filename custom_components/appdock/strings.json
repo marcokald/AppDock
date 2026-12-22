@@ -91,6 +91,10 @@
         "version": {
           "name": "Version",
           "description": "Install this version instead of the newest. It must have an image for your computer (see the AppDock page)."
+        },
+        "password": {
+          "name": "Install password",
+          "description": "Needed when the agent has INSTALL_PASSWORD set."
         }
       }
     },

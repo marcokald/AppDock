@@ -620,3 +620,48 @@ def test_status_page_copies_are_identical():
     root = Path(__file__).parent.parent
     assert (root / "agent/appdock_agent/status_page.py").read_text() == \
         (root / "custom_components/appdock/status_page.py").read_text()
+
+
+async def test_blocked_install_says_only_why(hass: HomeAssistant, agent) -> None:
+    """No "approve" hint: approving access can't help when new apps are turned off."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    manager, _, _ = agent
+    await _setup(hass)
+    manager.settings.allow_install = False
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(
+            DOMAIN, "install", {"slug": MOSQ}, blocking=True, return_response=True)
+    assert str(err.value) == ("Installing new apps is turned off on this AppDock agent "
+                              "(ALLOW_INSTALL=false). Installed apps can still be updated.")
+
+
+async def test_install_password_from_home_assistant(hass: HomeAssistant, agent, hass_ws_client) -> None:
+    """The page gets a code to ask for the password; only a proof reaches the agent."""
+    from appdock_agent import install_password as ip
+
+    manager, _, _ = agent
+    await _setup(hass)
+    with patch.object(ip, "ITERATIONS", 1000):
+        manager.install_password = ip.InstallPassword("s3cret")
+    sent: list[dict] = []
+    original = manager.install
+
+    async def spy(slug, **kwargs):
+        sent.append(kwargs.get("password"))
+        return await original(slug, **kwargs)
+
+    manager.install = spy
+    ws = await hass_ws_client(hass)
+
+    async def install(msg_id: int, **extra) -> dict:
+        await ws.send_json({"id": msg_id, "type": "appdock/install", "slug": MOSQ, **extra})
+        return await ws.receive_json()
+
+    with patch.object(ip, "ITERATIONS", 1000):
+        assert (await install(1))["error"]["code"] == "password_required"
+        assert (await install(2, password="nope"))["error"]["code"] == "password_wrong"
+        result = await install(3, password="s3cret")
+    assert result["success"], result
+    assert MOSQ in manager.state.apps
+    assert "s3cret" not in str(sent) and sent[-1]["proof"]  # never the password itself

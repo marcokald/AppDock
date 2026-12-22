@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+* `ALLOW_INSTALL=false` on the agent stops new apps from being installed, also from
+  backups, while installed apps keep updating. Someone who gets into your Home
+  Assistant account then can't install apps that give them access to your computer.
+* Installing apps can be secured with a password: set `INSTALL_PASSWORD` on the agent,
+  and the AppDock page asks for it when you install a new app.
+
 ## 1.0.0
 
 * Error messages show in front of an open dialog; before, they appeared behind it,

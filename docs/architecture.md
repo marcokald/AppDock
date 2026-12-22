@@ -47,6 +47,15 @@
 - The agent talks to Home Assistant with a dedicated system user, like the Supervisor;
   removing the integration deletes it.
 - `ALLOWED_REPOSITORIES` limits which repositories can be added.
+- `ALLOW_INSTALL=false` refuses new apps: installing, and restoring a backup of an app
+  that isn't installed. Updates of installed apps still work, and can't ask for more
+  access than was approved. With this, a stolen Home Assistant login can't be used to
+  install an app with access to the computer.
+- `INSTALL_PASSWORD` asks for a password for the same things. The agent derives a key
+  from it at startup (PBKDF2, random salt) and drops the password from its environment.
+  For each install, Home Assistant gets a single-use challenge from the agent, derives
+  the same key from the password the user typed, and sends HMAC(key, challenge). Wrong
+  answers lock installing for a while.
 - The agent only replaces itself with its own published image
   (`ghcr.io/marcokald/homeassistant-appdock-agent`), in the version Home Assistant
   asks for; an agent built from source is never replaced. `AGENT_SELF_UPDATE=false`
@@ -60,3 +69,8 @@ up to date and don't expose its socket elsewhere. An app you allow *full access*
 do; they don't make an untrusted app safe. Apps from third-party repositories aren't
 reviewed by AppDock. Treat installing an app like running software from its author on
 your computer.
+
+Anyone with an administrator login to Home Assistant can install apps. To add security,
+set `INSTALL_PASSWORD` on the agent, so installing asks for a password, or
+`ALLOW_INSTALL=false` once your apps are installed: then a stolen login can't install
+new ones.
