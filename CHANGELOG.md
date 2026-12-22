@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1
 
 * `ALLOW_INSTALL=false` on the agent stops new apps from being installed, also from
   backups, while installed apps keep updating. Someone who gets into your Home
