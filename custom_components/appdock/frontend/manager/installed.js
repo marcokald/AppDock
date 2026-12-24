@@ -1,7 +1,7 @@
 // "Installed" tab: app cards and the actions on an installed app.
 // Methods are mixed into AppDockManager (manager.js): `this` is the <appdock-manager> element.
 
-import { BUSY_HTML, el, esc, setBusy, STATE } from "./util.js";
+import { BUSY_HTML, el, esc, setBusy, snapshotSize, STATE } from "./util.js";
 
 export class InstalledTab {
   // ---- installed ---------------------------------------------------------------------
@@ -236,7 +236,7 @@ export class InstalledTab {
     try {
       const res = await this._hass.callWS({ type: "appdock/backup_create", slug: app.slug });
       this._toast(
-        `Snapshot of ${app.name} taken (${(res.size / 1048576).toFixed(1)} MB). See the Snapshots tab.`,
+        `Snapshot of ${app.name} taken (${snapshotSize(res.size)}). See the Snapshots tab.`,
         false,
       );
     } catch (err) {
