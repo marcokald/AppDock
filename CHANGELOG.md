@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+* Snapshots smaller than 256 KB show their size in KB; before, they often showed as
+  0.0 MB.
+
 ## 1.0.1
 
 * `ALLOW_INSTALL=false` on the agent stops new apps from being installed, also from

@@ -17,6 +17,12 @@ export const sizeText = (bytes) =>
     ? `${(bytes / 1073741824).toFixed(1)} GB`
     : `${Math.max(1, Math.round(bytes / 1048576))} MB`;
 
+/** A snapshot's size: KB below 256 KB (so small ones don't show as "0.0 MB"), else MB. */
+export const snapshotSize = (bytes) =>
+  bytes < 262144
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1048576).toFixed(1)} MB`;
+
 /** A button's content while it works: a spinner and the text, e.g. "Updating…". */
 export const BUSY_HTML = (text) => `<span class="spinner" aria-hidden="true"></span>${esc(text)}`;
 

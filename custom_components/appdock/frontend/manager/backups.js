@@ -1,7 +1,7 @@
 // "Snapshots" tab: list, download, delete and restore app snapshots.
 // Methods are mixed into AppDockManager (manager.js): `this` is the <appdock-manager> element.
 
-import { esc } from "./util.js";
+import { esc, snapshotSize } from "./util.js";
 
 export class BackupsTab {
   // ---- backups --------------------------------------------------------------------
@@ -37,7 +37,7 @@ export class BackupsTab {
             <div class="version">v${esc(b.version)} · ${new Date(b.created * 1000).toLocaleString()}</div></div>
         </div>
         <div class="meta">
-          <span class="badge">${(b.size / 1048576).toFixed(1)} MB</span>
+          <span class="badge">${snapshotSize(b.size)}</span>
           ${b.location === "home_assistant" ? `<span class="badge update">From Home Assistant backup</span>` : ""}
         </div>
         <div class="actions">
